@@ -1,0 +1,86 @@
+import mongoose from 'mongoose';
+import bcrypt from 'bcrypt';
+
+const SALT_ROUNDS = 12;
+
+const stripSensitiveFields = (_doc, ret) => {
+  ret.id = ret._id.toString();
+  delete ret._id;
+  delete ret.__v;
+  delete ret.password;
+  delete ret.resetPasswordTokenHash;
+  delete ret.resetPasswordExpiresAt;
+  return ret;
+};
+
+const userSchema = new mongoose.Schema(
+  {
+    name: {
+      type: String,
+      required: [true, 'Name is required.'],
+      trim: true,
+      minlength: [2, 'Name must be at least 2 characters long.'],
+      maxlength: [80, 'Name must be at most 80 characters long.'],
+    },
+    email: {
+      type: String,
+      required: [true, 'Email is required.'],
+      unique: true,
+      lowercase: true,
+      trim: true,
+      match: [/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'Please provide a valid email address.'],
+    },
+    password: {
+      type: String,
+      required: [true, 'Password is required.'],
+      minlength: [8, 'Password must be at least 8 characters long.'],
+      select: false,
+    },
+    avatar: {
+      type: String,
+      default: null,
+      trim: true,
+    },
+    resetPasswordTokenHash: {
+      type: String,
+      default: null,
+      select: false,
+    },
+    resetPasswordExpiresAt: {
+      type: Date,
+      default: null,
+      select: false,
+    },
+  },
+  {
+    timestamps: true,
+    toJSON: { transform: stripSensitiveFields },
+    toObject: { transform: stripSensitiveFields },
+  }
+);
+
+userSchema.pre('save', async function hashPasswordOnChange() {
+  if (!this.isModified('password')) {
+    return;
+  }
+  this.password = await bcrypt.hash(this.password, SALT_ROUNDS);
+});
+
+userSchema.methods.comparePassword = function comparePassword(candidatePassword) {
+  return bcrypt.compare(candidatePassword, this.password);
+};
+
+userSchema.methods.toSafeObject = function toSafeObject() {
+  return {
+    id: this._id.toString(),
+    name: this.name,
+    email: this.email,
+    avatar: this.avatar ?? null,
+    createdAt: this.createdAt,
+    updatedAt: this.updatedAt,
+  };
+};
+
+const User = mongoose.model('User', userSchema);
+
+export default User;
