@@ -10,6 +10,7 @@ import DashboardPage from './pages/DashboardPage.jsx';
 import GroupsPage from './pages/GroupsPage.jsx';
 import GroupDetailsPage from './pages/GroupDetailsPage.jsx';
 import ExpensesPage from './pages/ExpensesPage.jsx';
+import SmartAssistantPage from './pages/SmartAssistantPage.jsx';
 import AnalyticsPage from './pages/AnalyticsPage.jsx';
 import ProfilePage from './pages/ProfilePage.jsx';
 
@@ -82,6 +83,14 @@ function App() {
             element={
               <ProtectedRoute>
                 <ExpensesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/assistant"
+            element={
+              <ProtectedRoute>
+                <SmartAssistantPage />
               </ProtectedRoute>
             }
           />

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, RotateCcw } from 'lucide-react';
+import { Plus, RotateCcw, Sparkles } from 'lucide-react';
 import DashboardLayout from '../layouts/DashboardLayout.jsx';
 import Button from '../components/Button.jsx';
 import FormAlert from '../components/FormAlert.jsx';
@@ -184,14 +184,29 @@ function ExpensesPage() {
           </p>
         </div>
 
-        <Button
-          variant="primary"
-          leftIcon={<Plus size={18} aria-hidden="true" />}
-          onClick={handleOpenAdd}
-          disabled={isLoadingGroups || groups.length === 0}
-        >
-          Add expense
-        </Button>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', alignItems: 'center' }}>
+          <Link
+            to="/assistant"
+            className="btn btn--secondary"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.4rem',
+              textDecoration: 'none',
+            }}
+          >
+            <Sparkles size={16} aria-hidden="true" />
+            Smart Assistant
+          </Link>
+          <Button
+            variant="primary"
+            leftIcon={<Plus size={18} aria-hidden="true" />}
+            onClick={handleOpenAdd}
+            disabled={isLoadingGroups || groups.length === 0}
+          >
+            Add expense
+          </Button>
+        </div>
       </header>
 
       {error && <FormAlert type="error" message={error} />}
