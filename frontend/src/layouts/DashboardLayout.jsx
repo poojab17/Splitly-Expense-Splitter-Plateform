@@ -1,6 +1,7 @@
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { BarChart3, Home, LogOut, ReceiptText, User, Users } from 'lucide-react';
 import SplitlyLogo from '../components/SplitlyLogo.jsx';
+import MiniBlob from '../components/dashboard/MiniBlob.jsx';
 import { useAuth } from '../hooks/useAuth.js';
 
 const NAV_ITEMS = [
@@ -69,12 +70,13 @@ function DashboardLayout({ children }) {
         </div>
 
         <div className="dash-sidebar__user">
-          <Link
-            to="/profile"
-            className="dash-sidebar__user-name"
-            style={{ textDecoration: 'none' }}
-          >
-            {user?.name || 'User'}
+          <Link to="/profile" className="dash-sidebar__user-row" aria-label="Open profile">
+            <span className="dash-sidebar__avatar" aria-hidden="true">
+              <MiniBlob variant="peach" size={40} />
+            </span>
+            <span className="dash-sidebar__user-meta">
+              <span className="dash-sidebar__user-name">{user?.name || 'User'}</span>
+            </span>
           </Link>
           <button type="button" className="dash-logout-link" onClick={handleLogout}>
             Log out

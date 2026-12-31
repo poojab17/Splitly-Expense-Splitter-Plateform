@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LogOut, Save, Trash2 } from 'lucide-react';
+import { X } from 'lucide-react';
 import DashboardLayout from '../layouts/DashboardLayout.jsx';
-import Button from '../components/Button.jsx';
-import FormInput from '../components/FormInput.jsx';
 import FormAlert from '../components/FormAlert.jsx';
 import LoadingSkeleton from '../components/dashboard/LoadingSkeleton.jsx';
+import MiniBlob from '../components/dashboard/MiniBlob.jsx';
 import {
   EXPENSE_CATEGORIES,
   getCategoryMeta,
@@ -212,245 +211,262 @@ function ProfilePage() {
 
   return (
     <DashboardLayout>
-      <header className="ov-header">
-        <div>
-          <h1 className="ov-title">Profile</h1>
-          <p className="ov-subtitle">
-            Manage your account details, UPI ID, and monthly budget ({budgetSummary?.monthLabel || 'IST'}).
-          </p>
+      {/* 1. Pastel Hero Banner matching Dashboard */}
+      <header className="ov-hero prof-hero">
+        <div className="ov-hero__content">
+          <h1 className="ov-hero__title">Profile</h1>
+          <p className="ov-hero__subtitle">Your details, UPI ID and budget.</p>
         </div>
-        <div className="ov-header__actions">
-          <Button
-            variant="outline"
-            leftIcon={<LogOut size={16} aria-hidden="true" />}
-            onClick={handleLogout}
-          >
-            Log out
-          </Button>
+
+        <div className="ov-hero__art" aria-hidden="true">
+          <span className="exp-hero__blob exp-hero__blob--mint">
+            <MiniBlob variant="mint" size={56} />
+          </span>
+          <span className="exp-hero__blob exp-hero__blob--yellow">
+            <MiniBlob variant="yellow" size={104} />
+          </span>
         </div>
       </header>
 
-      {/* Account Details */}
-      <section className="ov-card" aria-labelledby="profile-account-heading">
-        <div className="profile-card__head">
-          <span className="dash-avatar dash-avatar--lg" aria-hidden="true">
-            {user?.avatar ? <img src={user.avatar} alt="" /> : getInitials(user?.name)}
-          </span>
-          <div style={{ minWidth: 0 }}>
-            <h2 id="profile-account-heading" className="profile-card__name">
-              {user?.name || '—'}
+      {/* 2. Two-column Profile & Budget layout */}
+      <div className="prof-grid">
+        {/* Left: About you */}
+        <section className="ov-card prof-card" aria-labelledby="profile-account-heading">
+          <div className="ov-card__head">
+            <h2 id="profile-account-heading" className="ov-card__title">
+              About you
             </h2>
-            <p className="profile-card__email">
-              {user?.email || '—'} · Member since {formatDate(user?.createdAt)}
+          </div>
+
+          <div className="prof-identity">
+            <p className="prof-identity__name">{user?.name || '—'}</p>
+            <p className="prof-identity__meta">
+              {user?.email || '—'} · since {formatDate(user?.createdAt)}
             </p>
           </div>
-        </div>
 
-        {profileFeedback.message && (
-          <FormAlert type={profileFeedback.type || 'info'} message={profileFeedback.message} />
-        )}
+          {profileFeedback.message && (
+            <FormAlert type={profileFeedback.type || 'info'} message={profileFeedback.message} />
+          )}
 
-        <form className="ov-profile-form" onSubmit={handleSaveProfile} noValidate>
-          <div className="ov-profile-grid">
-            <FormInput
-              id="profile-name"
-              name="name"
-              label="Name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              disabled={profileSaving}
-              required
-            />
-            <FormInput
-              id="profile-upi"
-              name="upiId"
-              label="UPI ID"
-              placeholder="e.g. yourname@okaxis"
-              value={upiId}
-              onChange={(e) => setUpiId(e.target.value)}
-              disabled={profileSaving}
-            />
-          </div>
+          <form className="prof-form" onSubmit={handleSaveProfile} noValidate>
+            <div className="prof-field">
+              <label htmlFor="profile-name">Name</label>
+              <input
+                id="profile-name"
+                name="name"
+                type="text"
+                className="prof-input"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                disabled={profileSaving}
+                required
+              />
+            </div>
 
-          <div className="ov-profile-actions">
-            <Button
-              type="submit"
-              variant="primary"
-              loading={profileSaving}
-              leftIcon={<Save size={16} aria-hidden="true" />}
-            >
-              Save profile
-            </Button>
-          </div>
-        </form>
-      </section>
+            <div className="prof-field">
+              <label htmlFor="profile-upi">UPI ID</label>
+              <input
+                id="profile-upi"
+                name="upiId"
+                type="text"
+                className="prof-input"
+                placeholder="e.g. yourname@okaxis"
+                value={upiId}
+                onChange={(e) => setUpiId(e.target.value)}
+                disabled={profileSaving}
+              />
+            </div>
 
-      {/* Monthly Budget */}
-      <section className="ov-card" aria-labelledby="profile-budget-heading">
-        <div className="ov-card__head">
-          <div>
+            <div className="prof-form__actions">
+              <button
+                type="submit"
+                className="ov-btn ov-btn--primary ov-btn--pill ov-btn--full"
+                disabled={profileSaving}
+              >
+                {profileSaving ? 'Saving…' : 'Save profile'}
+              </button>
+              <button
+                type="button"
+                className="ov-btn ov-btn--outline-dark ov-btn--pill ov-btn--full"
+                onClick={handleLogout}
+              >
+                Log out
+              </button>
+            </div>
+          </form>
+        </section>
+
+        {/* Right: Monthly budget */}
+        <section className="ov-card prof-card" aria-labelledby="profile-budget-heading">
+          <div className="ov-card__head">
             <h2 id="profile-budget-heading" className="ov-card__title">
               Monthly budget
             </h2>
-            <p className="ov-subtitle">
-              Counts only your share of expenses in {budgetSummary?.monthLabel || 'the current month'} (Asia/Kolkata).
-            </p>
           </div>
-        </div>
 
-        {budgetFeedback.message && (
-          <FormAlert type={budgetFeedback.type || 'info'} message={budgetFeedback.message} />
-        )}
+          {budgetFeedback.message && (
+            <FormAlert type={budgetFeedback.type || 'info'} message={budgetFeedback.message} />
+          )}
 
-        {loadingBudget ? (
-          <LoadingSkeleton rows={2} />
-        ) : (
-          <>
-            <form className="ov-budget-form" onSubmit={handleSaveOverallBudget} noValidate>
-              <div className="ov-budget-input-wrap">
-                <FormInput
-                  id="monthly-budget-input"
-                  name="monthlyBudget"
-                  type="number"
-                  min="1"
-                  step="0.01"
-                  label="Overall monthly limit (₹)"
-                  placeholder="e.g. 15000"
-                  value={overallInput}
-                  onChange={(e) => {
-                    setOverallInput(e.target.value);
-                    if (overallError) setOverallError('');
-                  }}
-                  error={overallError}
-                  disabled={savingOverall}
-                />
-              </div>
-              <div className="ov-budget-form__btns">
-                <Button type="submit" variant="primary" loading={savingOverall}>
-                  {overall ? 'Update budget' : 'Set budget'}
-                </Button>
-                {overall?.id && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={deletingBudgetId === overall.id}
-                    onClick={() => handleDeleteBudget(overall.id, 'Monthly budget')}
-                    leftIcon={<Trash2 size={15} aria-hidden="true" />}
-                  >
-                    Remove
-                  </Button>
-                )}
-              </div>
-            </form>
-
-            {overall && (
-              <div className={`ov-budget-usage ov-budget-usage--${overall.status}`}>
-                <div className="ov-budget-usage__top">
-                  <span className="ov-budget-usage__label">
-                    Spent {formatPaise(overall.spent)} of {formatPaise(overall.monthlyLimit)}
-                  </span>
-                  <span className={`ov-budget-badge ov-budget-badge--${overall.status}`}>
-                    {getStatusLabel(overall.status)} · {overall.percentageUsed.toFixed(0)}%
-                  </span>
-                </div>
-                <div className="ov-budget-track" role="progressbar" aria-valuenow={Math.round(overall.percentageUsed)} aria-valuemin={0} aria-valuemax={100}>
+          {loadingBudget ? (
+            <LoadingSkeleton rows={2} />
+          ) : (
+            <>
+              {overall && (
+                <div className={`prof-budget-banner prof-budget-banner--${overall.status}`}>
+                  <div className="ov-budget-usage__top">
+                    <span className="prof-budget-banner__label">
+                      Spent {formatPaise(overall.spent)} of {formatPaise(overall.monthlyLimit)}
+                    </span>
+                    <span className={`prof-budget-banner__status`}>
+                      {getStatusLabel(overall.status)} · {overall.percentageUsed.toFixed(0)}%
+                    </span>
+                  </div>
                   <div
-                    className={`ov-budget-fill ov-budget-fill--${overall.status}`}
-                    style={{ width: `${Math.min(100, Math.max(0, overall.percentageUsed))}%` }}
-                  />
+                    className="ov-budget-track"
+                    role="progressbar"
+                    aria-valuenow={Math.round(overall.percentageUsed)}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                  >
+                    <div
+                      className={`ov-budget-fill ov-budget-fill--${overall.status}`}
+                      style={{ width: `${Math.min(100, Math.max(0, overall.percentageUsed))}%` }}
+                    />
+                  </div>
+                  <p className="prof-budget-banner__meta">
+                    {overall.remaining >= 0
+                      ? `${formatPaise(overall.remaining)} left this month`
+                      : `Over budget by ${formatPaise(Math.abs(overall.remaining))}`}
+                  </p>
                 </div>
-                <p className="ov-budget-usage__meta">
-                  {overall.remaining >= 0
-                    ? `${formatPaise(overall.remaining)} left this month`
-                    : `Over budget by ${formatPaise(Math.abs(overall.remaining))}`}
-                </p>
-              </div>
-            )}
+              )}
 
-            {/* Optional Category Limits */}
-            <div className="ov-cat-limits">
-              <h3 className="ov-cat-limits__title">Category limits (optional)</h3>
-              <div className="ov-cat-limits__list">
-                {EXPENSE_CATEGORIES.map((cat) => {
-                  const usage = configuredCategoriesMap.get(cat.id) || null;
-                  const errorMsg = categoryErrors[cat.id] || '';
-                  return (
-                    <div key={cat.id} className="ov-cat-limit-row">
-                      <div className="ov-cat-limit-row__top">
-                        <span className="ov-cat-limit-row__name">
-                          {cat.emoji} {cat.label}
-                        </span>
-                        <div className="ov-cat-limit-row__controls">
-                          <input
-                            type="number"
-                            min="1"
-                            step="0.01"
-                            className="ov-assistant-input ov-cat-limit-input"
-                            placeholder="No limit (₹)"
-                            aria-label={`Monthly limit for ${cat.label}`}
-                            value={categoryInputs[cat.id] ?? ''}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setCategoryInputs((prev) => ({ ...prev, [cat.id]: val }));
-                              if (categoryErrors[cat.id]) {
-                                setCategoryErrors((prev) => ({ ...prev, [cat.id]: '' }));
-                              }
-                            }}
-                            disabled={savingCategory === cat.id}
-                          />
-                          <button
-                            type="button"
-                            className="ov-btn ov-btn--primary"
-                            disabled={savingCategory === cat.id}
-                            onClick={() => handleSaveCategoryLimit(cat.id)}
-                          >
-                            {savingCategory === cat.id ? 'Saving…' : 'Save'}
-                          </button>
-                          {usage?.id && (
+              <form className="prof-budget-form" onSubmit={handleSaveOverallBudget} noValidate>
+                <div className="prof-field prof-budget-form__input">
+                  <label htmlFor="monthly-budget-input">Overall monthly limit (₹)</label>
+                  <input
+                    id="monthly-budget-input"
+                    name="monthlyBudget"
+                    type="number"
+                    min="1"
+                    step="0.01"
+                    className="prof-input"
+                    placeholder="e.g. 15000"
+                    value={overallInput}
+                    onChange={(e) => {
+                      setOverallInput(e.target.value);
+                      if (overallError) setOverallError('');
+                    }}
+                    disabled={savingOverall}
+                  />
+                  {overallError && <p className="ov-assistant-error">{overallError}</p>}
+                </div>
+                <div className="prof-budget-form__btns">
+                  <button
+                    type="submit"
+                    className="ov-btn ov-btn--primary ov-btn--pill"
+                    disabled={savingOverall}
+                  >
+                    {savingOverall ? 'Saving…' : overall ? 'Update budget' : 'Set budget'}
+                  </button>
+                  {overall?.id && (
+                    <button
+                      type="button"
+                      className="ov-btn ov-btn--outline-dark ov-btn--pill"
+                      disabled={deletingBudgetId === overall.id}
+                      onClick={() => handleDeleteBudget(overall.id, 'Monthly budget')}
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+              </form>
+
+              {/* Optional Category Limits — keep all categories */}
+              <div className="prof-cat-limits">
+                <h3 className="prof-cat-limits__title">Category limits (optional)</h3>
+                <div className="prof-cat-limits__list">
+                  {EXPENSE_CATEGORIES.map((cat) => {
+                    const usage = configuredCategoriesMap.get(cat.id) || null;
+                    const errorMsg = categoryErrors[cat.id] || '';
+                    return (
+                      <div key={cat.id} className="prof-cat-row">
+                        <div className="prof-cat-row__top">
+                          <span className="prof-cat-row__name">
+                            {cat.emoji} {cat.label}
+                          </span>
+                          <div className="prof-cat-row__controls">
+                            <input
+                              type="number"
+                              min="1"
+                              step="0.01"
+                              className="prof-input prof-cat-input"
+                              placeholder="No limit (₹)"
+                              aria-label={`Monthly limit for ${cat.label}`}
+                              value={categoryInputs[cat.id] ?? ''}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setCategoryInputs((prev) => ({ ...prev, [cat.id]: val }));
+                                if (categoryErrors[cat.id]) {
+                                  setCategoryErrors((prev) => ({ ...prev, [cat.id]: '' }));
+                                }
+                              }}
+                              disabled={savingCategory === cat.id}
+                            />
                             <button
                               type="button"
-                              className="ov-btn"
-                              disabled={deletingBudgetId === usage.id}
-                              onClick={() => handleDeleteBudget(usage.id, `${cat.label} limit`)}
-                              aria-label={`Remove ${cat.label} limit`}
-                              title={`Remove ${cat.label} limit`}
+                              className="ov-btn ov-btn--primary ov-btn--pill prof-cat-save-btn"
+                              disabled={savingCategory === cat.id}
+                              onClick={() => handleSaveCategoryLimit(cat.id)}
                             >
-                              <Trash2 size={14} aria-hidden="true" />
+                              {savingCategory === cat.id ? 'Saving…' : 'Save'}
                             </button>
-                          )}
+                            {usage?.id && (
+                              <button
+                                type="button"
+                                className="exp-row__icon-btn exp-row__icon-btn--danger"
+                                disabled={deletingBudgetId === usage.id}
+                                onClick={() => handleDeleteBudget(usage.id, `${cat.label} limit`)}
+                                aria-label={`Remove ${cat.label} limit`}
+                                title={`Remove ${cat.label} limit`}
+                              >
+                                <X size={15} aria-hidden="true" />
+                              </button>
+                            )}
+                          </div>
                         </div>
+
+                        {errorMsg && <p className="ov-assistant-error">{errorMsg}</p>}
+
+                        {usage && (
+                          <div className="prof-cat-usage">
+                            <div className="ov-cat-limit-usage__meta">
+                              <span>
+                                {formatPaise(usage.spent)} of {formatPaise(usage.monthlyLimit)}
+                              </span>
+                              <span>{usage.percentageUsed.toFixed(0)}%</span>
+                            </div>
+                            <div className="ov-budget-track">
+                              <div
+                                className={`ov-budget-fill ov-budget-fill--${usage.status}`}
+                                style={{
+                                  width: `${Math.min(100, Math.max(0, usage.percentageUsed))}%`,
+                                }}
+                              />
+                            </div>
+                          </div>
+                        )}
                       </div>
-
-                      {errorMsg && <p className="ov-assistant-error">{errorMsg}</p>}
-
-                      {usage && (
-                        <div className="ov-cat-limit-usage">
-                          <div className="ov-budget-track">
-                            <div
-                              className={`ov-budget-fill ov-budget-fill--${usage.status}`}
-                              style={{
-                                width: `${Math.min(100, Math.max(0, usage.percentageUsed))}%`,
-                              }}
-                            />
-                          </div>
-                          <div className="ov-cat-limit-usage__meta">
-                            <span>
-                              {formatPaise(usage.spent)} / {formatPaise(usage.monthlyLimit)}
-                            </span>
-                            <span className={`ov-budget-badge ov-budget-badge--${usage.status}`}>
-                              {getStatusLabel(usage.status)} · {usage.percentageUsed.toFixed(0)}%
-                            </span>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          </>
-        )}
-      </section>
+            </>
+          )}
+        </section>
+      </div>
     </DashboardLayout>
   );
 }

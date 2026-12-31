@@ -6,6 +6,7 @@ import Button from '../components/Button.jsx';
 import FormAlert from '../components/FormAlert.jsx';
 import EmptyState from '../components/dashboard/EmptyState.jsx';
 import LoadingSkeleton from '../components/dashboard/LoadingSkeleton.jsx';
+import MiniBlob from '../components/dashboard/MiniBlob.jsx';
 import AddExpenseModal from '../components/expenses/AddExpenseModal.jsx';
 import ExpenseCard from '../components/expenses/ExpenseCard.jsx';
 import { EXPENSE_CATEGORIES } from '../components/expenses/expenseConstants.js';
@@ -176,66 +177,82 @@ function ExpensesPage() {
 
   return (
     <DashboardLayout>
-      <header className="dash-page-header expenses-header">
-        <div>
-          <h1 className="dash-page-header__title">Expenses</h1>
-          <p className="dash-page-header__sub">
-            Track shared bills, split equally, and filter across all your groups.
-          </p>
+      {/* 1. Pastel Hero Banner matching Dashboard */}
+      <header className="ov-hero exp-hero">
+        <div className="ov-hero__content">
+          <h1 className="ov-hero__title">Expenses</h1>
+          <p className="ov-hero__subtitle">Who paid for what, all in one place.</p>
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', alignItems: 'center' }}>
-          <Link
-            to="/assistant"
-            className="btn btn--secondary"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              textDecoration: 'none',
-            }}
-          >
-            <Sparkles size={16} aria-hidden="true" />
-            Smart Assistant
+        <div className="ov-hero__art" aria-hidden="true">
+          <span className="exp-hero__blob exp-hero__blob--mint">
+            <MiniBlob variant="mint" size={56} />
+          </span>
+          <span className="exp-hero__blob exp-hero__blob--yellow">
+            <MiniBlob variant="yellow" size={104} />
+          </span>
+        </div>
+
+        <div className="ov-hero__actions">
+          <Link to="/assistant" className="ov-btn ov-btn--pill exp-hero__assistant-btn">
+            <Sparkles size={15} aria-hidden="true" />
+            <span>Smart Assistant</span>
           </Link>
-          <Button
-            variant="primary"
-            leftIcon={<Plus size={18} aria-hidden="true" />}
+          <button
+            type="button"
+            className="ov-btn ov-btn--primary ov-btn--pill"
             onClick={handleOpenAdd}
             disabled={isLoadingGroups || groups.length === 0}
           >
-            Add expense
-          </Button>
+            + Add expense
+          </button>
         </div>
       </header>
 
       {error && <FormAlert type="error" message={error} />}
       {statusMessage && <FormAlert type="success" message={statusMessage} />}
 
-      {/* Summary Strip */}
-      <section className="expenses-summary-strip" aria-label="Expense summary">
-        <div className="expense-stat expense-stat--mint">
-          <p className="expense-stat__label">Total Shown</p>
-          <p className="expense-stat__value">{formatPaise(totalPaise)}</p>
-        </div>
-        <div className="expense-stat expense-stat--blue">
-          <p className="expense-stat__label">Paid by You</p>
-          <p className="expense-stat__value">{formatPaise(paidByYouPaise)}</p>
-        </div>
-        <div className="expense-stat expense-stat--yellow">
-          <p className="expense-stat__label">Receipts</p>
-          <p className="expense-stat__value">{expenses.length}</p>
-        </div>
+      {/* 2. Three Pastel Summary Stat Cards */}
+      <section className="exp-stats" aria-label="Expense summary">
+        <article className="ov-stat ov-stat--mint exp-stat">
+          <div>
+            <p className="ov-stat__label">Total shown</p>
+            <p className="ov-stat__value">{formatPaise(totalPaise)}</p>
+          </div>
+          <span className="ov-stat__blob" aria-hidden="true">
+            <MiniBlob variant="mint" size={40} />
+          </span>
+        </article>
+
+        <article className="ov-stat ov-stat--blue exp-stat">
+          <div>
+            <p className="ov-stat__label">Paid by you</p>
+            <p className="ov-stat__value">{formatPaise(paidByYouPaise)}</p>
+          </div>
+          <span className="ov-stat__blob" aria-hidden="true">
+            <MiniBlob variant="blue" size={40} />
+          </span>
+        </article>
+
+        <article className="ov-stat ov-stat--yellow exp-stat">
+          <div>
+            <p className="ov-stat__label">Receipts</p>
+            <p className="ov-stat__value">{expenses.length}</p>
+          </div>
+          <span className="ov-stat__blob" aria-hidden="true">
+            <MiniBlob variant="yellow" size={40} />
+          </span>
+        </article>
       </section>
 
-      {/* Filters */}
-      <section className="dash-panel" aria-label="Filter expenses">
-        <div className="expense-filters">
-          <div className="expense-filter-field">
+      {/* 3. Filters Card */}
+      <section className="ov-card exp-filters-card" aria-label="Filter expenses">
+        <div className="exp-filters">
+          <div className="exp-filter-field">
             <label htmlFor="filter-group">Group</label>
             <select
               id="filter-group"
-              className="expense-select"
+              className="exp-select"
               value={groupFilter}
               onChange={(event) => {
                 setGroupFilter(event.target.value);
@@ -251,11 +268,11 @@ function ExpensesPage() {
             </select>
           </div>
 
-          <div className="expense-filter-field">
+          <div className="exp-filter-field">
             <label htmlFor="filter-category">Category</label>
             <select
               id="filter-category"
-              className="expense-select"
+              className="exp-select"
               value={categoryFilter}
               onChange={(event) => setCategoryFilter(event.target.value)}
             >
@@ -268,11 +285,11 @@ function ExpensesPage() {
             </select>
           </div>
 
-          <div className="expense-filter-field">
+          <div className="exp-filter-field">
             <label htmlFor="filter-payer">Payer</label>
             <select
               id="filter-payer"
-              className="expense-select"
+              className="exp-select"
               value={payerFilter}
               onChange={(event) => setPayerFilter(event.target.value)}
             >
@@ -286,12 +303,12 @@ function ExpensesPage() {
             </select>
           </div>
 
-          <div className="expense-filter-field">
+          <div className="exp-filter-field">
             <label htmlFor="filter-date">Date</label>
             <input
               id="filter-date"
               type="date"
-              className="expense-date-input"
+              className="exp-date-input"
               value={dateFilter}
               onChange={(event) => setDateFilter(event.target.value)}
             />
@@ -300,20 +317,20 @@ function ExpensesPage() {
           {hasActiveFilters && (
             <button
               type="button"
-              className="expense-filters__clear"
+              className="ov-btn ov-btn--pill exp-filters__clear"
               onClick={resetFilters}
             >
               <RotateCcw size={14} aria-hidden="true" />
-              Reset
+              <span>Reset</span>
             </button>
           )}
         </div>
       </section>
 
-      {/* Expense List */}
-      <section className="dash-panel" aria-labelledby="expenses-list-heading">
-        <div className="dash-section__head">
-          <h2 id="expenses-list-heading" className="dash-section__title">
+      {/* 4. Expense List Card */}
+      <section className="ov-card exp-list-card" aria-labelledby="expenses-list-heading">
+        <div className="ov-card__head">
+          <h2 id="expenses-list-heading" className="ov-card__title">
             {hasActiveFilters ? 'Filtered expenses' : 'Recent expenses'}
           </h2>
         </div>
@@ -326,7 +343,7 @@ function ExpensesPage() {
             title="Create a group first"
             description="Expenses belong to a group so Splitly knows who to split with."
             action={
-              <Link to="/groups" className="btn btn--primary">
+              <Link to="/groups" className="ov-btn ov-btn--primary ov-btn--pill">
                 Go to groups
               </Link>
             }
@@ -342,9 +359,13 @@ function ExpensesPage() {
             }
             action={
               hasActiveFilters ? (
-                <Button variant="outline" onClick={resetFilters}>
+                <button
+                  type="button"
+                  className="ov-btn ov-btn--outline-dark ov-btn--pill"
+                  onClick={resetFilters}
+                >
                   Clear filters
-                </Button>
+                </button>
               ) : (
                 <Button
                   variant="primary"
@@ -357,7 +378,7 @@ function ExpensesPage() {
             }
           />
         ) : (
-          <div className="expense-list">
+          <div className="exp-rows">
             {expenses.map((expense) => (
               <ExpenseCard
                 key={expense.id}
@@ -367,6 +388,7 @@ function ExpensesPage() {
                 onEdit={handleOpenEdit}
                 onDelete={handleDeleteExpense}
                 isDeleting={deletingId === expense.id}
+                variant="row"
               />
             ))}
           </div>

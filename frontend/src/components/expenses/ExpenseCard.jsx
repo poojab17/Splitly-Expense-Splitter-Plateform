@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Pencil, Trash2 } from 'lucide-react';
+import { Pencil, Trash2, X } from 'lucide-react';
 import { formatDate, formatPaise, getFirstName } from '../../utils/formatters.js';
 import { getCategoryMeta, getSplitLabel } from './expenseConstants.js';
 
@@ -10,6 +10,7 @@ function ExpenseCard({
   onEdit,
   onDelete,
   isDeleting = false,
+  variant = 'card',
 }) {
   const category = getCategoryMeta(expense.category);
   const groupObj = typeof expense.groupId === 'object' ? expense.groupId : null;
@@ -20,6 +21,83 @@ function ExpenseCard({
   const participants = Array.isArray(expense.participants) ? expense.participants : [];
   const equalShareApprox =
     participants.length > 0 ? Math.floor(expense.amount / participants.length) : expense.amount;
+
+  const myParticipant = participants.find((p) => {
+    const uid = typeof p.user === 'object' ? p.user?.id : p.user;
+    return uid === currentUserId;
+  });
+  const myShare = myParticipant ? myParticipant.share || 0 : null;
+
+  if (variant === 'row') {
+    const metaParts = [
+      showGroupBadge && groupObj?.name ? groupObj.name : null,
+      `${payerName} paid`,
+      formatDate(expense.date),
+    ].filter(Boolean);
+
+    return (
+      <article className="exp-row">
+        <div className="exp-row__left">
+          <div
+            className="exp-row__icon"
+            style={{ backgroundColor: category.color }}
+            aria-hidden="true"
+          >
+            {category.emoji}
+          </div>
+
+          <div className="exp-row__body">
+            <h3 className="exp-row__title">{expense.description}</h3>
+            <p className="exp-row__meta">
+              {showGroupBadge && groupObj?.id ? (
+                <>
+                  <Link to={`/groups/${groupObj.id}`} className="exp-row__group-link">
+                    {groupObj.name}
+                  </Link>
+                  {` · ${payerName} paid · ${formatDate(expense.date)}`}
+                </>
+              ) : (
+                metaParts.join(' · ')
+              )}
+            </p>
+          </div>
+        </div>
+
+        <div className="exp-row__right">
+          {myShare !== null && (
+            <span className="exp-row__share-pill">Your share {formatPaise(myShare)}</span>
+          )}
+          <span className="exp-row__amount">{formatPaise(expense.amount)}</span>
+
+          <div className="exp-row__actions">
+            {onEdit && (
+              <button
+                type="button"
+                className="exp-row__icon-btn"
+                onClick={() => onEdit(expense)}
+                aria-label={`Edit ${expense.description}`}
+                title="Edit expense"
+              >
+                <Pencil size={14} aria-hidden="true" />
+              </button>
+            )}
+            {onDelete && (
+              <button
+                type="button"
+                className="exp-row__icon-btn exp-row__icon-btn--danger"
+                disabled={isDeleting}
+                onClick={() => onDelete(expense)}
+                aria-label={`Delete ${expense.description}`}
+                title="Delete expense"
+              >
+                <X size={15} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        </div>
+      </article>
+    );
+  }
 
   return (
     <article className="expense-card">

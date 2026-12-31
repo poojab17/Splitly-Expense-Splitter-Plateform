@@ -2220,6 +2220,12 @@
   color: var(--ui-text);
 }
 
+.ov-settle-item__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .ov-empty-inline {
   margin: 0;
   font-size: 12px;
@@ -2364,5 +2370,891 @@
   .ov-assistant-form {
     flex-direction: column;
     align-items: stretch;
+  }
+}
+
+
+/* ============================================================
+   Playful Pastel Dashboard & Sidebar Restyle
+   Matches uploaded reference screenshot using sign-in tokens,
+   Fredoka/Nunito typography, and MiniBlob character artwork.
+   ============================================================ */
+
+.dash-shell {
+  --ui-font: var(--font-body);
+  --ui-surface: #ffffff;
+  --ui-border: rgba(18, 18, 20, 0.08);
+  --ui-border-strong: rgba(18, 18, 20, 0.16);
+  --ui-text: var(--ink);
+  --ui-text-secondary: var(--ink-soft);
+  --ui-owed: var(--ink);
+  --ui-bar-track: #f1f0ec;
+  --ui-radius-card: 22px;
+  --ui-radius-btn: 999px;
+  --ui-gap: 16px;
+
+  font-family: var(--font-body);
+  color: var(--ink);
+  background:
+    radial-gradient(ellipse 62% 55% at 14% 94%, rgba(206, 227, 255, 0.85) 0%, transparent 72%),
+    radial-gradient(ellipse 52% 48% at 92% 90%, rgba(255, 240, 179, 0.72) 0%, transparent 72%),
+    radial-gradient(ellipse 55% 42% at 62% 6%, rgba(255, 224, 232, 0.52) 0%, transparent 68%),
+    linear-gradient(160deg, #f3f7ff 0%, #fcf7f5 52%, #fffaf0 100%);
+}
+
+.dash-shell button,
+.dash-shell input,
+.dash-shell select,
+.dash-shell textarea {
+  font-family: var(--font-body);
+}
+
+/* Sidebar — crisp white with black pill active state & MiniBlob footer */
+.dash-shell .dash-mobile-header {
+  background: rgba(255, 255, 255, 0.94);
+  border-bottom: 1px solid rgba(18, 18, 20, 0.07);
+}
+
+.dash-shell .dash-bottom-nav {
+  background: rgba(255, 255, 255, 0.96);
+  border-top: 1px solid rgba(18, 18, 20, 0.07);
+}
+
+.dash-shell .dash-bottom-link--active {
+  background: var(--ink);
+  color: #ffffff;
+  border-radius: 999px;
+}
+
+@media (min-width: 960px) {
+  .dash-shell .dash-sidebar {
+    width: 224px;
+    background: #ffffff;
+    border-right: 1px solid rgba(18, 18, 20, 0.06);
+    padding: 24px 16px 20px;
+  }
+
+  .dash-shell .dash-sidebar__top {
+    gap: 24px;
+  }
+
+  .dash-shell .dash-sidebar__brand {
+    padding: 0 10px;
+  }
+
+  .dash-shell .dash-nav {
+    gap: 6px;
+  }
+
+  .dash-shell .dash-nav-link {
+    padding: 11px 18px;
+    border-radius: 999px;
+    font-family: var(--font-body);
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .dash-shell .dash-nav-link:hover {
+    background: #f5f2ed;
+    color: var(--ink);
+  }
+
+  .dash-shell .dash-nav-link--active,
+  .dash-shell .dash-nav-link--active:hover {
+    background: var(--ink);
+    color: #ffffff;
+    font-weight: 700;
+  }
+
+  .dash-shell .dash-sidebar__user {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 14px 6px 2px;
+    border-top: 1px solid rgba(18, 18, 20, 0.06);
+  }
+
+  .dash-shell .dash-sidebar__user-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    color: inherit;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .dash-shell .dash-sidebar__avatar {
+    display: inline-flex;
+    flex-shrink: 0;
+    line-height: 0;
+  }
+
+  .dash-shell .dash-sidebar__user-meta {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .dash-shell .dash-sidebar__user-name {
+    font-family: var(--font-body);
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--ink);
+    line-height: 1.2;
+  }
+
+  .dash-shell .dash-logout-link {
+    margin-left: 50px;
+    margin-top: -16px;
+    font-family: var(--font-body);
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink-soft);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .dash-shell .dash-logout-link:hover {
+    color: var(--ink);
+  }
+
+  .dash-shell .dash-main {
+    padding: 20px 24px 32px;
+    gap: var(--ui-gap);
+  }
+}
+
+/* 1. Hero Banner */
+.ov-hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 112px;
+  padding: 20px 26px;
+  border-radius: 24px;
+  background: linear-gradient(108deg, #d7e9fc 0%, #ebf1fc 52%, #f5e2ee 100%);
+  box-shadow: 0 10px 28px rgba(64, 88, 114, 0.08);
+  overflow: hidden;
+}
+
+.ov-hero__content {
+  position: relative;
+  z-index: 2;
+  min-width: 0;
+}
+
+.ov-hero__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 2.3vw, 2.05rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  line-height: 1.15;
+}
+
+.ov-hero__subtitle {
+  margin: 6px 0 0;
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  opacity: 0.88;
+}
+
+.ov-hero__art {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.ov-hero__ribbon {
+  position: absolute;
+  left: 20%;
+  bottom: 0;
+  width: 44%;
+  height: 100%;
+}
+
+.ov-hero__blob {
+  position: absolute;
+  display: inline-flex;
+  line-height: 0;
+}
+
+.ov-hero__blob--mint {
+  left: 48%;
+  top: 10px;
+}
+
+.ov-hero__blob--blue {
+  left: 55%;
+  bottom: -44px;
+}
+
+.ov-hero__blob--yellow {
+  left: 66%;
+  bottom: -36px;
+}
+
+.ov-hero__actions {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+/* Rounded Pill Buttons */
+.ov-btn {
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 13.5px;
+  padding: 10px 20px;
+  min-height: 40px;
+  border-radius: 999px;
+  border: 1px solid rgba(18, 18, 20, 0.14);
+  background: #ffffff;
+  color: var(--ink);
+  box-shadow: 0 3px 10px rgba(18, 18, 20, 0.05);
+}
+
+.ov-btn:hover:not(:disabled) {
+  background: #faf8f5;
+}
+
+.ov-btn--pill {
+  border-radius: 999px;
+}
+
+.ov-btn--primary {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(18, 18, 20, 0.18);
+}
+
+.ov-btn--primary:hover:not(:disabled) {
+  background: #232329;
+}
+
+.ov-btn--outline-dark {
+  background: #ffffff;
+  border: 1.5px solid var(--ink);
+  color: var(--ink);
+  box-shadow: none;
+}
+
+.ov-btn--outline-dark:hover:not(:disabled) {
+  background: #f8f6f2;
+}
+
+/* White Rounded Cards */
+.ov-card {
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(18, 18, 20, 0.05);
+  border-radius: 24px;
+  padding: 18px 22px;
+  box-shadow: 0 8px 24px rgba(64, 88, 114, 0.06);
+}
+
+.ov-card__head {
+  margin-bottom: 12px;
+}
+
+.ov-card__title {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.ov-card__link {
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* 2. Smart Assistant */
+.ov-assistant-input {
+  height: 44px;
+  padding: 0 20px;
+  border: 1px solid rgba(18, 18, 20, 0.14);
+  border-radius: 999px;
+  background: #ffffff;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.ov-assistant-input::placeholder {
+  color: var(--ink-muted);
+}
+
+.ov-assistant-submit {
+  padding: 0 24px;
+  height: 44px;
+  flex-shrink: 0;
+}
+
+/* 3. Four Pastel KPI Stat Cards */
+.ov-stats {
+  gap: 14px;
+}
+
+.ov-stat {
+  border-radius: 22px;
+  border: 1px solid rgba(18, 18, 20, 0.05);
+  padding: 16px 18px;
+  box-shadow: 0 6px 20px rgba(64, 88, 114, 0.05);
+}
+
+.ov-stat--pink {
+  background: #f5d8d5 !important;
+  border-color: rgba(236, 116, 106, 0.18) !important;
+}
+
+.ov-stat--mint {
+  background: #dff2cb !important;
+  border-color: rgba(137, 211, 91, 0.22) !important;
+}
+
+.ov-stat--blue {
+  background: #d8e8fc !important;
+  border-color: rgba(90, 157, 245, 0.2) !important;
+}
+
+.ov-stat--yellow {
+  background: #fcf0be !important;
+  border-color: rgba(245, 190, 79, 0.25) !important;
+}
+
+.ov-stat__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ov-stat__blob {
+  display: inline-flex;
+  line-height: 0;
+  flex-shrink: 0;
+}
+
+.ov-stat__label {
+  font-family: var(--font-body);
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.ov-stat__value {
+  margin: 4px 0 2px;
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 1.9vw, 1.7rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.ov-stat__note {
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: rgba(18, 18, 20, 0.72);
+}
+
+/* 4. Where it went / By group / Time to settle */
+.ov-panels {
+  gap: 16px;
+}
+
+.ov-bars {
+  gap: 14px;
+}
+
+.ov-bar-row {
+  gap: 6px;
+}
+
+.ov-bar-row__meta {
+  font-size: 13.5px;
+}
+
+.ov-bar-row__label {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.ov-bar-row__amount {
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.ov-bar-track {
+  height: 10px;
+  border-radius: 999px;
+  background: #f0f0ee;
+}
+
+.ov-bar-fill {
+  border-radius: 999px;
+}
+
+.ov-bars--category .ov-bar-row:nth-child(5n + 1) .ov-bar-fill {
+  background: linear-gradient(90deg, #8abdf9 0%, #6ea6f2 100%);
+}
+.ov-bars--category .ov-bar-row:nth-child(5n + 2) .ov-bar-fill {
+  background: linear-gradient(90deg, #f3a69d 0%, #ea8a7e 100%);
+}
+.ov-bars--category .ov-bar-row:nth-child(5n + 3) .ov-bar-fill {
+  background: linear-gradient(90deg, #b6e38f 0%, #98d36b 100%);
+}
+.ov-bars--category .ov-bar-row:nth-child(5n + 4) .ov-bar-fill {
+  background: linear-gradient(90deg, #ffe285 0%, #f5c956 100%);
+}
+.ov-bars--category .ov-bar-row:nth-child(5n + 5) .ov-bar-fill {
+  background: linear-gradient(90deg, #ffca94 0%, #f4a561 100%);
+}
+
+.ov-bars--group .ov-bar-row:nth-child(5n + 1) .ov-bar-fill {
+  background: linear-gradient(90deg, #f7df79 0%, #eeca49 100%);
+}
+.ov-bars--group .ov-bar-row:nth-child(5n + 2) .ov-bar-fill {
+  background: linear-gradient(90deg, #f29ec0 0%, #e880aa 100%);
+}
+.ov-bars--group .ov-bar-row:nth-child(5n + 3) .ov-bar-fill {
+  background: linear-gradient(90deg, #a99ff4 0%, #8c7fe8 100%);
+}
+.ov-bars--group .ov-bar-row:nth-child(5n + 4) .ov-bar-fill {
+  background: linear-gradient(90deg, #8ec5ff 0%, #6ba5f2 100%);
+}
+.ov-bars--group .ov-bar-row:nth-child(5n + 5) .ov-bar-fill {
+  background: linear-gradient(90deg, #b2ec83 0%, #8fd35d 100%);
+}
+
+.ov-settle-item {
+  gap: 10px;
+}
+
+.ov-settle-item__top {
+  align-items: center;
+  gap: 10px;
+}
+
+.ov-settle-item__blob {
+  display: inline-flex;
+  line-height: 0;
+  flex-shrink: 0;
+}
+
+.ov-settle-item__info {
+  min-width: 0;
+  flex: 1;
+}
+
+.ov-settle-item__title {
+  font-family: var(--font-body);
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.ov-settle-item__sub {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.ov-settle-item__amount {
+  font-family: var(--font-display);
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.ov-settle-item__actions {
+  gap: 8px;
+}
+
+/* 5. Your crew */
+.ov-groups-grid {
+  gap: 12px;
+}
+
+.ov-group-card {
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  border: 1px solid rgba(18, 18, 20, 0.05);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.ov-group-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px rgba(64, 88, 114, 0.09);
+}
+
+.ov-group-card--pink {
+  background: #f9e6e4;
+}
+.ov-group-card--mint {
+  background: #eef7e3;
+}
+.ov-group-card--blue {
+  background: #e6f0fd;
+}
+.ov-group-card--yellow {
+  background: #fdf6d8;
+}
+.ov-group-card--peach {
+  background: #fdefe0;
+}
+
+.ov-group-card__blob {
+  display: inline-flex;
+  line-height: 0;
+  flex-shrink: 0;
+}
+
+.ov-group-card__body {
+  min-width: 0;
+}
+
+.ov-group-card__name {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.ov-group-card__meta {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: rgba(18, 18, 20, 0.68);
+}
+
+.ov-group-card__status {
+  color: rgba(18, 18, 20, 0.72);
+  font-weight: 600;
+}
+
+.ov-group-card__status--owe {
+  color: var(--ink);
+  font-weight: 800;
+}
+
+/* 6. Recent activity */
+.ov-table th {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  border-bottom: 1px solid rgba(18, 18, 20, 0.08);
+  padding: 8px 12px 10px 0;
+}
+
+.ov-table td {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  border-bottom: 1px solid rgba(18, 18, 20, 0.06);
+  padding: 13px 12px 13px 0;
+}
+
+/* Responsive tweaks for hero artwork */
+@media (max-width: 960px) {
+  .ov-hero {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 20px;
+  }
+
+  .ov-hero__art {
+    opacity: 0.45;
+  }
+
+  .ov-hero__blob--mint {
+    left: 62%;
+    top: 6px;
+  }
+
+  .ov-hero__blob--blue {
+    left: 68%;
+    bottom: -48px;
+  }
+
+  .ov-hero__blob--yellow {
+    left: 80%;
+    bottom: -40px;
+  }
+
+  .ov-hero__ribbon {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .ov-hero__actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .ov-hero__actions .ov-btn {
+    flex: 1 1 auto;
+  }
+
+  .ov-hero__art {
+    display: none;
+  }
+}
+
+
+/* ============================================================
+   Playful Pastel Profile Page Restyle (Scoped to prof-*)
+   Matches new dashboard & uploaded Profile screenshot.
+   ============================================================ */
+
+.prof-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.42fr) minmax(0, 0.58fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.prof-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.prof-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.prof-identity__name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.prof-identity__meta {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.prof-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.prof-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.prof-field label {
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--ink);
+  padding-left: 4px;
+}
+
+.prof-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(18, 18, 20, 0.14);
+  background: #ffffff;
+  font-family: var(--font-body);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  outline: none;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.prof-input:focus {
+  border-color: rgba(18, 18, 20, 0.34);
+  box-shadow: 0 0 0 3px rgba(142, 197, 255, 0.28);
+}
+
+.prof-form__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.prof-budget-banner {
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: #e6f3d8;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.prof-budget-banner--warning {
+  background: #fcf0be;
+}
+
+.prof-budget-banner--over {
+  background: #f9dcd8;
+}
+
+.prof-budget-banner__label {
+  font-family: var(--font-body);
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.prof-budget-banner__status {
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.prof-budget-banner__meta {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: rgba(18, 18, 20, 0.78);
+}
+
+.prof-budget-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.prof-budget-form__input {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.prof-budget-form__btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.prof-budget-form__btns .ov-btn {
+  height: 44px;
+}
+
+.prof-cat-limits {
+  margin-top: 4px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(18, 18, 20, 0.06);
+}
+
+.prof-cat-limits__title {
+  margin: 0 0 12px;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.prof-cat-limits__list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.prof-cat-row {
+  padding: 12px 16px;
+  border-radius: 18px;
+  border: 1px solid rgba(18, 18, 20, 0.08);
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.prof-cat-row__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.prof-cat-row__name {
+  font-family: var(--font-body);
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.prof-cat-row__controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.prof-cat-input {
+  width: 132px;
+  height: 36px;
+  padding: 0 14px;
+}
+
+.prof-cat-save-btn {
+  min-height: 36px;
+  padding: 0 18px;
+}
+
+.prof-cat-usage {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+@media (max-width: 960px) {
+  .prof-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .prof-budget-form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .prof-budget-form__btns {
+    width: 100%;
+  }
+
+  .prof-budget-form__btns .ov-btn {
+    flex: 1;
   }
 }

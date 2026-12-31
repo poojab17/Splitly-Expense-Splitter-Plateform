@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import DashboardLayout from '../layouts/DashboardLayout.jsx';
 import EmptyState from '../components/dashboard/EmptyState.jsx';
+import MiniBlob from '../components/dashboard/MiniBlob.jsx';
 import { fetchAnalytics } from '../services/analyticsService.js';
 import {
   formatDate,
@@ -183,46 +184,48 @@ function AnalyticsPage() {
     <DashboardLayout>
       <div className="analytics-page">
         {/* Hero Header */}
-        <header className="analytics-hero">
-          <div className="analytics-hero__content">
-            <span className="analytics-hero__eyebrow">
-              <BarChart3 size={14} /> Spending Insights
-            </span>
-            <h1 className="analytics-hero__title">Analytics &amp; Reporting</h1>
-            <p className="analytics-hero__sub">
-              Real-time MongoDB spending breakdowns across {selectedGroupName.toLowerCase()}.
+        <header className="ov-hero an-hero">
+          <div className="ov-hero__content">
+            <h1 className="ov-hero__title">Analytics</h1>
+            <p className="ov-hero__subtitle">
+              Where your group money goes{groupId !== 'all' ? ` · ${selectedGroupName}` : '.'}
             </p>
           </div>
-          <div className="analytics-hero__actions">
+          <div className="ov-hero__art" aria-hidden="true">
+            <span className="exp-hero__blob exp-hero__blob--mint">
+              <MiniBlob variant="mint" size={56} />
+            </span>
+            <span className="exp-hero__blob exp-hero__blob--yellow">
+              <MiniBlob variant="yellow" size={104} />
+            </span>
+          </div>
+          <div className="ov-hero__actions">
             <Link
               to="/insights"
-              className="analytics-refresh-btn"
-              style={{ textDecoration: 'none', background: '#fff9e6', borderColor: '#f6dc8e' }}
+              className="ov-btn ov-btn--pill exp-hero__assistant-btn"
             >
-              <Sparkles size={15} />
-              AI Insights
+              <Sparkles size={15} aria-hidden="true" />
+              <span>AI Insights</span>
             </Link>
             <button
               type="button"
-              className="analytics-refresh-btn"
+              className="ov-btn ov-btn--primary ov-btn--pill"
               onClick={() => loadAnalytics({ silent: true })}
               disabled={loading || refreshing}
             >
-              <RefreshCw size={15} className={refreshing ? 'analytics-spin' : ''} />
-              {refreshing ? 'Refreshing…' : 'Refresh'}
+              <RefreshCw size={14} className={refreshing ? 'analytics-spin' : ''} aria-hidden="true" />
+              <span>{refreshing ? 'Refreshing…' : 'Refresh'}</span>
             </button>
           </div>
         </header>
 
         {/* Filters */}
-        <section className="analytics-filters" aria-label="Analytics filters">
-          <div className="analytics-filters__row">
-            <label className="analytics-field">
-              <span className="analytics-field__label">
-                <Users size={14} /> Group
-              </span>
+        <section className="ov-card an-filters-card" aria-label="Analytics filters">
+          <div className="an-filters__row">
+            <label className="exp-filter-field">
+              <span>Group</span>
               <select
-                className="analytics-select"
+                className="exp-select"
                 value={groupId}
                 onChange={(e) => setGroupId(e.target.value)}
                 disabled={loading && groups.length === 0}
@@ -236,26 +239,22 @@ function AnalyticsPage() {
               </select>
             </label>
 
-            <label className="analytics-field">
-              <span className="analytics-field__label">
-                <Calendar size={14} /> From date
-              </span>
+            <label className="exp-filter-field">
+              <span>From date</span>
               <input
                 type="date"
-                className="analytics-date-input"
+                className="exp-date-input"
                 value={fromDate}
                 max={toDate || undefined}
                 onChange={handleFromChange}
               />
             </label>
 
-            <label className="analytics-field">
-              <span className="analytics-field__label">
-                <Calendar size={14} /> To date
-              </span>
+            <label className="exp-filter-field">
+              <span>To date</span>
               <input
                 type="date"
-                className="analytics-date-input"
+                className="exp-date-input"
                 value={toDate}
                 min={fromDate || undefined}
                 onChange={handleToChange}
@@ -263,14 +262,14 @@ function AnalyticsPage() {
             </label>
           </div>
 
-          <div className="analytics-presets">
+          <div className="analytics-presets an-presets">
             <div className="analytics-presets__group">
               {DATE_PRESETS.map((preset) => (
                 <button
                   key={preset.id}
                   type="button"
-                  className={`analytics-chip ${
-                    activePreset === preset.id ? 'analytics-chip--active' : ''
+                  className={`an-chip ${
+                    activePreset === preset.id ? 'an-chip--active' : ''
                   }`}
                   onClick={() => handlePresetClick(preset.id)}
                 >
@@ -282,10 +281,10 @@ function AnalyticsPage() {
             {hasActiveFilters ? (
               <button
                 type="button"
-                className="analytics-clear-btn"
+                className="ov-btn ov-btn--pill an-clear-btn"
                 onClick={handleClearFilters}
               >
-                <X size={14} /> Clear filters
+                <X size={14} aria-hidden="true" /> Clear filters
               </button>
             ) : null}
           </div>
@@ -384,74 +383,46 @@ function AnalyticsPage() {
         {!loading && !error && !hasNoGroups && !hasNoExpenses ? (
           <>
             {/* KPI Summary Row */}
-            <section className="analytics-kpis" aria-label="Key spending metrics">
-              <article className="analytics-kpi analytics-kpi--blue">
-                <div className="analytics-kpi__top">
-                  <span className="analytics-kpi__label">Total Group Spending</span>
-                  <span className="analytics-kpi__icon">
-                    <Wallet size={17} />
-                  </span>
-                </div>
-                <p className="analytics-kpi__value">
-                  {formatPaise(summary.totalSpending)}
-                </p>
-                <p className="analytics-kpi__meta">
+            <section className="ov-stats" aria-label="Key spending metrics">
+              <article className="ov-stat ov-stat--blue">
+                <p className="ov-stat__label">Total spending</p>
+                <p className="ov-stat__value">{formatPaise(summary.totalSpending)}</p>
+                <p className="ov-stat__note">
                   {summary.expenseCount}{' '}
-                  {summary.expenseCount === 1 ? 'expense' : 'expenses'} across{' '}
+                  {summary.expenseCount === 1 ? 'expense' : 'expenses'},{' '}
                   {summary.groupCount}{' '}
                   {summary.groupCount === 1 ? 'group' : 'groups'}
                 </p>
               </article>
 
-              <article className="analytics-kpi analytics-kpi--mint">
-                <div className="analytics-kpi__top">
-                  <span className="analytics-kpi__label">Average Expense</span>
-                  <span className="analytics-kpi__icon">
-                    <ReceiptText size={17} />
-                  </span>
-                </div>
-                <p className="analytics-kpi__value">
-                  {formatPaise(summary.averageExpense)}
-                </p>
-                <p className="analytics-kpi__meta">
-                  Largest: {formatPaise(summary.largestExpense)}
+              <article className="ov-stat ov-stat--mint">
+                <p className="ov-stat__label">Average expense</p>
+                <p className="ov-stat__value">{formatPaise(summary.averageExpense)}</p>
+                <p className="ov-stat__note">
+                  Largest {formatPaise(summary.largestExpense)}
                 </p>
               </article>
 
-              <article className="analytics-kpi analytics-kpi--peach">
-                <div className="analytics-kpi__top">
-                  <span className="analytics-kpi__label">Top Category</span>
-                  <span className="analytics-kpi__icon">
-                    {topCategoryMeta ? (
-                      <span aria-hidden="true">{topCategoryMeta.emoji}</span>
-                    ) : (
-                      <Flame size={17} />
-                    )}
-                  </span>
-                </div>
-                <p className="analytics-kpi__value">
+              <article className="ov-stat ov-stat--yellow">
+                <p className="ov-stat__label">Top category</p>
+                <p className="ov-stat__value">
                   {topCategoryMeta ? topCategoryMeta.label : '—'}
                 </p>
-                <p className="analytics-kpi__meta">
+                <p className="ov-stat__note">
                   {summary.topCategory
                     ? `${formatPaise(summary.topCategory.totalSpending)} (${summary.topCategory.percentage.toFixed(1)}%)`
                     : 'No expenses yet'}
                 </p>
               </article>
 
-              <article className="analytics-kpi analytics-kpi--pink">
-                <div className="analytics-kpi__top">
-                  <span className="analytics-kpi__label">Peak Month</span>
-                  <span className="analytics-kpi__icon">
-                    <TrendingUp size={17} />
-                  </span>
-                </div>
-                <p className="analytics-kpi__value">
+              <article className="ov-stat ov-stat--pink">
+                <p className="ov-stat__label">Peak month</p>
+                <p className="ov-stat__value">
                   {summary.highestSpendingMonth
                     ? summary.highestSpendingMonth.label
                     : '—'}
                 </p>
-                <p className="analytics-kpi__meta">
+                <p className="ov-stat__note">
                   {summary.highestSpendingMonth
                     ? formatPaise(summary.highestSpendingMonth.totalSpending)
                     : 'No trend data'}
@@ -459,43 +430,67 @@ function AnalyticsPage() {
               </article>
             </section>
 
-            {/* Row 1: Monthly Trends + Category-wise Donut */}
-            <div className="analytics-grid">
-              <section className="analytics-card analytics-card--wide">
-                <div className="analytics-card__head">
-                  <div>
-                    <h2 className="analytics-card__title">Monthly Spending Trends</h2>
-                    <p className="analytics-card__sub">
-                      Total shared expenses grouped by month.
-                    </p>
-                  </div>
-                  <span className="analytics-card__pill">
-                    {monthlyTrends.length}{' '}
-                    {monthlyTrends.length === 1 ? 'month' : 'months'}
-                  </span>
-                </div>
-                <MonthlyTrendsChart data={monthlyTrends} />
-              </section>
-
-              <section className="analytics-card analytics-card--side">
-                <div className="analytics-card__head">
-                  <div>
-                    <h2 className="analytics-card__title">Category-wise Spending</h2>
-                    <p className="analytics-card__sub">
-                      Share of spending by category.
-                    </p>
-                  </div>
-                  <span className="analytics-card__pill">
-                    {categoryBreakdown.length}{' '}
-                    {categoryBreakdown.length === 1 ? 'category' : 'categories'}
-                  </span>
+            {/* Row 1: By category + By group */}
+            <div className="an-two-col">
+              <section className="ov-card an-card">
+                <div className="ov-card__head">
+                  <h2 className="ov-card__title">By category</h2>
                 </div>
                 <CategoryDonutChart
                   data={categoryBreakdown}
                   totalSpending={summary.totalSpending}
                 />
               </section>
+
+              <section className="ov-card an-card">
+                <div className="ov-card__head">
+                  <h2 className="ov-card__title">By group</h2>
+                </div>
+                <div className="ov-bars ov-bars--group">
+                  {groupComparison.map((group) => (
+                    <div key={group.groupId} className="ov-bar-row">
+                      <div className="ov-bar-row__meta">
+                        <span className="ov-bar-row__label">{group.name}</span>
+                        <span className="ov-bar-row__amount">
+                          {formatPaise(group.totalSpending)}
+                        </span>
+                      </div>
+                      <div className="ov-bar-track">
+                        <div
+                          className="ov-bar-fill"
+                          style={{
+                            width: `${Math.max(4, Math.min(100, group.percentage))}%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                {monthlyTrends.length < 2 && (
+                  <p className="an-trend-note">
+                    The monthly trend appears once you have two months of expenses.
+                  </p>
+                )}
+              </section>
             </div>
+
+            {/* Monthly Trends — shown only when there are 2+ months of data */}
+            {monthlyTrends.length >= 2 && (
+              <section className="ov-card an-card">
+                <div className="ov-card__head">
+                  <div>
+                    <h2 className="ov-card__title">Monthly Spending Trends</h2>
+                    <p className="analytics-card__sub">
+                      Total shared expenses grouped by month.
+                    </p>
+                  </div>
+                  <span className="analytics-card__pill">
+                    {monthlyTrends.length} months
+                  </span>
+                </div>
+                <MonthlyTrendsChart data={monthlyTrends} />
+              </section>
+            )}
 
             {/* Row 2: Individual Contributions + Group Comparison */}
             <div className="analytics-grid">

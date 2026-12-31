@@ -1206,3 +1206,98 @@
   color: #111827;
   font-variant-numeric: tabular-nums;
 }
+
+
+/* ============================================================
+   Playful Pastel Analytics Page Restyle (Scoped to an-*)
+   Matches new dashboard & uploaded Analytics screenshot.
+   ============================================================ */
+
+.an-filters-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 22px;
+}
+
+.an-filters__row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.an-presets {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.an-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(18, 18, 20, 0.12);
+  background: #ffffff;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.an-chip:hover {
+  background: #f5f2ed;
+}
+
+.an-chip--active,
+.an-chip--active:hover {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #ffffff;
+}
+
+.an-clear-btn {
+  padding: 8px 14px;
+  min-height: 36px;
+  font-size: 12.5px;
+}
+
+.an-two-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.an-card {
+  border-radius: 24px;
+}
+
+.an-trend-note {
+  margin: 18px 0 0;
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.analytics-card {
+  border-radius: 24px;
+  border: 1px solid rgba(18, 18, 20, 0.05);
+  box-shadow: 0 8px 24px rgba(64, 88, 114, 0.06);
+}
+
+@media (max-width: 960px) {
+  .an-filters__row {
+    grid-template-columns: 1fr;
+  }
+
+  .an-two-col {
+    grid-template-columns: 1fr;
+  }
+}

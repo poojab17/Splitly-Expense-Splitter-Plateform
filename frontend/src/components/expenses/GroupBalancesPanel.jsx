@@ -3,12 +3,7 @@ import { ArrowRight, CheckCircle2, History } from 'lucide-react';
 import Button from '../Button.jsx';
 import FormAlert from '../FormAlert.jsx';
 import LoadingSkeleton from '../dashboard/LoadingSkeleton.jsx';
-import {
-  cancelRazorpayTestOrder,
-  createRazorpayTestOrder,
-  loadRazorpayScript,
-  verifyRazorpayTestPayment,
-} from '../../services/paymentService.js';
+import { openRazorpayTestCheckout } from '../../services/paymentService.js';
 import { formatDate, formatPaise, getFirstName } from '../../utils/formatters.js';
 
 function GroupBalancesPanel({
@@ -77,89 +72,47 @@ function GroupBalancesPanel({
     setStatus({ type: '', message: '' });
 
     try {
-      await loadRazorpayScript();
-
-      // Server calculates authoritative amount in paise from real balance ledger
-      const orderRes = await createRazorpayTestOrder({
+      await openRazorpayTestCheckout({
         groupId: effectiveGroupId,
         toUser: tx.toUserId,
-      });
-
-      const order = orderRes?.data;
-      if (!order?.keyId || !order?.orderId || !order?.keyId.startsWith('rzp_test_')) {
-        throw new Error('Razorpay test mode is not properly configured on the server.');
-      }
-
-      const rzp = new window.Razorpay({
-        key: order.keyId,
-        amount: order.amount,
-        currency: order.currency || 'INR',
-        name: 'Splitly (Test Mode)',
-        description: `Test settlement to ${order.receiverName || toName} in ${order.groupName || 'group'}`,
-        order_id: order.orderId,
-        theme: { color: '#2b2b34' },
-        handler: async (response) => {
-          try {
-            const verifyRes = await verifyRazorpayTestPayment(response);
-            if (verifyRes?.data?.settled && verifyRes?.data?.summary) {
-              if (onBalancesUpdate) {
-                onBalancesUpdate({
-                  groupId: effectiveGroupId,
-                  ...verifyRes.data.summary,
-                  settlementHistory: verifyRes.data.settlementHistory || [],
-                });
-              }
-              setStatus({
-                type: 'success',
-                message:
-                  verifyRes.message ||
-                  `Test payment of ${formatPaise(order.amount)} verified and settled.`,
-              });
-            } else {
-              setStatus({
-                type: 'info',
-                message:
-                  verifyRes?.message ||
-                  'Payment is pending confirmation. Your balance has not changed yet.',
-              });
-            }
-          } catch (err) {
-            setStatus({
-              type: 'error',
-              message:
-                err.message ||
-                'Could not verify test payment. Your balance has not changed.',
+        receiverName: toName,
+        onSuccess: (verifyRes, order) => {
+          if (verifyRes?.data?.summary && onBalancesUpdate) {
+            onBalancesUpdate({
+              groupId: effectiveGroupId,
+              ...verifyRes.data.summary,
+              settlementHistory: verifyRes.data.settlementHistory || [],
             });
-          } finally {
-            setRzpKey(null);
           }
+          setStatus({
+            type: 'success',
+            message:
+              verifyRes.message ||
+              `Test payment of ${formatPaise(order.amount)} verified and settled.`,
+          });
+          setRzpKey(null);
         },
-        modal: {
-          ondismiss: async () => {
-            try {
-              await cancelRazorpayTestOrder(order.orderId);
-            } catch {
-              // Non-fatal; balance is unchanged either way.
-            }
-            setStatus({
-              type: 'info',
-              message: 'Payment cancelled. Your balance has not changed.',
-            });
-            setRzpKey(null);
-          },
+        onPending: (verifyRes) => {
+          setStatus({
+            type: 'info',
+            message:
+              verifyRes?.message ||
+              'Payment is pending confirmation. Your balance has not changed yet.',
+          });
+          setRzpKey(null);
+        },
+        onCancel: () => {
+          setStatus({
+            type: 'info',
+            message: 'Payment cancelled. Your balance has not changed.',
+          });
+          setRzpKey(null);
+        },
+        onError: (message) => {
+          setStatus({ type: 'error', message });
+          setRzpKey(null);
         },
       });
-
-      rzp.on('payment.failed', (resp) => {
-        const desc = resp?.error?.description || 'Test payment failed.';
-        setStatus({
-          type: 'error',
-          message: `${desc} Your balance has not changed.`,
-        });
-        setRzpKey(null);
-      });
-
-      rzp.open();
     } catch (err) {
       setStatus({
         type: 'error',
@@ -267,24 +220,36 @@ function GroupBalancesPanel({
                       </div>
                       {canSettle && (
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
-                          <Button
-                            variant="primary"
-                            className="settle-btn"
-                            loading={settlingKey === key}
-                            disabled={rzpKey === key}
-                            onClick={() => handleSettleClick(tx)}
-                          >
-                            Settle up
-                          </Button>
-                          {isDebtorSelf && (
+                          {isDebtorSelf ? (
+                            <>
+                              <Button
+                                variant="primary"
+                                className="settle-btn"
+                                loading={rzpKey === key}
+                                disabled={settlingKey === key}
+                                onClick={() => handleRazorpayPayClick(tx)}
+                              >
+                                Pay with Razorpay (Test)
+                              </Button>
+                              <Button
+                                variant="outline"
+                                className="settle-btn"
+                                loading={settlingKey === key}
+                                disabled={rzpKey === key}
+                                onClick={() => handleSettleClick(tx)}
+                              >
+                                Record manually
+                              </Button>
+                            </>
+                          ) : (
                             <Button
-                              variant="outline"
+                              variant="primary"
                               className="settle-btn"
-                              loading={rzpKey === key}
-                              disabled={settlingKey === key}
-                              onClick={() => handleRazorpayPayClick(tx)}
+                              loading={settlingKey === key}
+                              disabled={rzpKey === key}
+                              onClick={() => handleSettleClick(tx)}
                             >
-                              Pay with Razorpay (Test)
+                              Settle up
                             </Button>
                           )}
                         </div>

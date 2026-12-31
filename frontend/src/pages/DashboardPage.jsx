@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import DashboardLayout from '../layouts/DashboardLayout.jsx';
 import LoadingSkeleton from '../components/dashboard/LoadingSkeleton.jsx';
 import FormAlert from '../components/FormAlert.jsx';
+import MiniBlob from '../components/dashboard/MiniBlob.jsx';
 import CreateGroupModal from '../components/groups/CreateGroupModal.jsx';
 import AddExpenseModal from '../components/expenses/AddExpenseModal.jsx';
 import { getCategoryMeta } from '../components/expenses/expenseConstants.js';
@@ -10,6 +11,7 @@ import { useAuth } from '../hooks/useAuth.js';
 import { createGroup, fetchGroups } from '../services/groupService.js';
 import { createExpense, fetchExpenses } from '../services/expenseService.js';
 import { fetchGroupBalances, recordSettlement } from '../services/settlementService.js';
+import { openRazorpayTestCheckout } from '../services/paymentService.js';
 import { fetchBudgetSummary } from '../services/analyticsService.js';
 import { parseExpenseWithAI } from '../services/aiService.js';
 import { formatDate, formatPaise, getFirstName } from '../utils/formatters.js';
@@ -39,6 +41,7 @@ function DashboardPage() {
   const [isCreateGroupOpen, setIsCreateGroupOpen] = useState(false);
   const [isAddExpenseOpen, setIsAddExpenseOpen] = useState(false);
   const [settlingKey, setSettlingKey] = useState(null);
+  const [rzpKey, setRzpKey] = useState(null);
   const [settleFeedback, setSettleFeedback] = useState({ type: '', message: '' });
 
   // Inline Smart Assistant (reuses existing parseExpenseWithAI + createExpense)
@@ -273,6 +276,57 @@ function DashboardPage() {
     }
   };
 
+  const handleRazorpayPay = async (tx) => {
+    const key = `${tx.groupId}-${tx.fromUserId}-${tx.toUserId}-${tx.amount}`;
+    setRzpKey(key);
+    setSettleFeedback({ type: '', message: '' });
+
+    try {
+      await openRazorpayTestCheckout({
+        groupId: tx.groupId,
+        toUser: tx.toUserId,
+        receiverName: getFirstName(tx.to?.name || 'Member'),
+        groupName: tx.groupName,
+        onSuccess: async (verifyRes, order) => {
+          setSettleFeedback({
+            type: 'success',
+            message:
+              verifyRes?.message ||
+              `Test payment of ${formatPaise(order.amount)} verified and settled in ${tx.groupName}.`,
+          });
+          setRzpKey(null);
+          await loadDashboard();
+        },
+        onPending: (verifyRes) => {
+          setSettleFeedback({
+            type: 'info',
+            message:
+              verifyRes?.message ||
+              'Payment is pending confirmation. Your balance has not changed yet.',
+          });
+          setRzpKey(null);
+        },
+        onCancel: () => {
+          setSettleFeedback({
+            type: 'info',
+            message: 'Payment cancelled. Your balance has not changed.',
+          });
+          setRzpKey(null);
+        },
+        onError: (message) => {
+          setSettleFeedback({ type: 'error', message });
+          setRzpKey(null);
+        },
+      });
+    } catch (err) {
+      setSettleFeedback({
+        type: 'error',
+        message: err.message || 'Could not start Razorpay test checkout.',
+      });
+      setRzpKey(null);
+    }
+  };
+
   const runAssistantParse = async ({ replyText = '' } = {}) => {
     const trimmed = assistantInput.trim();
     if (!trimmed) {
@@ -401,23 +455,52 @@ function DashboardPage() {
         <FormAlert type={settleFeedback.type || 'info'} message={settleFeedback.message} />
       )}
 
-      {/* 1. Title, summary line, Settle up & Add expense */}
-      <header className="ov-header">
-        <div>
-          <h1 className="ov-title">Overview</h1>
-          <p className="ov-subtitle">{summarySubtitle}</p>
+      {/* 1. Hero Banner: greeting, dynamic summary, mascot artwork & actions */}
+      <header className="ov-hero">
+        <div className="ov-hero__content">
+          <h1 className="ov-hero__title">Hey {firstName}!</h1>
+          <p className="ov-hero__subtitle">{summarySubtitle}</p>
         </div>
 
-        <div className="ov-header__actions">
-          <button type="button" className="ov-btn" onClick={handleSettleUpClick}>
-            Settle up
+        <div className="ov-hero__art" aria-hidden="true">
+          <svg
+            className="ov-hero__ribbon"
+            viewBox="0 0 360 120"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M8 106 C64 90, 96 48, 128 58 C160 68, 152 108, 188 94 C216 82, 232 46, 266 54"
+              stroke="#121214"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+            />
+          </svg>
+          <span className="ov-hero__blob ov-hero__blob--mint">
+            <MiniBlob variant="mint" size={56} />
+          </span>
+          <span className="ov-hero__blob ov-hero__blob--blue">
+            <MiniBlob variant="blue" size={116} />
+          </span>
+          <span className="ov-hero__blob ov-hero__blob--yellow">
+            <MiniBlob variant="yellow" size={98} />
+          </span>
+        </div>
+
+        <div className="ov-hero__actions">
+          <button
+            type="button"
+            className="ov-btn ov-btn--primary ov-btn--pill"
+            onClick={() => (hasGroups ? setIsAddExpenseOpen(true) : setIsCreateGroupOpen(true))}
+          >
+            + Add expense
           </button>
           <button
             type="button"
-            className="ov-btn ov-btn--primary"
-            onClick={() => (hasGroups ? setIsAddExpenseOpen(true) : setIsCreateGroupOpen(true))}
+            className="ov-btn ov-btn--pill"
+            onClick={handleSettleUpClick}
           >
-            Add expense
+            Settle up
           </button>
         </div>
       </header>
@@ -442,14 +525,14 @@ function DashboardPage() {
           />
           <button
             type="submit"
-            className="ov-btn ov-btn--primary"
+            className="ov-btn ov-btn--primary ov-btn--pill ov-assistant-submit"
             disabled={
               assistantStage === 'processing' ||
               assistantStage === 'saving' ||
               !assistantInput.trim()
             }
           >
-            {assistantStage === 'processing' ? 'Evaluating…' : 'Evaluate'}
+            {assistantStage === 'processing' ? 'Evaluating…' : 'Split it~'}
           </button>
         </form>
 
@@ -524,10 +607,15 @@ function DashboardPage() {
         )}
       </section>
 
-      {/* 3. Four Stats */}
+      {/* 3. Four Pastel Stats with matching MiniBlobs */}
       <section className="ov-stats" aria-label="Spending summary">
-        <article className="ov-stat">
-          <p className="ov-stat__label">You owe</p>
+        <article className="ov-stat ov-stat--pink">
+          <div className="ov-stat__top">
+            <p className="ov-stat__label">You owe</p>
+            <span className="ov-stat__blob" aria-hidden="true">
+              <MiniBlob variant="pink" size={34} />
+            </span>
+          </div>
           <p
             className={`ov-stat__value ${
               totalYouOwePaise > 0 ? 'ov-stat__value--owed' : ''
@@ -542,8 +630,13 @@ function DashboardPage() {
           </p>
         </article>
 
-        <article className="ov-stat">
-          <p className="ov-stat__label">You are owed</p>
+        <article className="ov-stat ov-stat--mint">
+          <div className="ov-stat__top">
+            <p className="ov-stat__label">You are owed</p>
+            <span className="ov-stat__blob" aria-hidden="true">
+              <MiniBlob variant="mint" size={34} />
+            </span>
+          </div>
           <p className="ov-stat__value">{formatPaise(totalOwedToYouPaise)}</p>
           <p className="ov-stat__note">
             {owedGroupCount === 0
@@ -552,8 +645,13 @@ function DashboardPage() {
           </p>
         </article>
 
-        <article className="ov-stat">
-          <p className="ov-stat__label">Total group spending</p>
+        <article className="ov-stat ov-stat--blue">
+          <div className="ov-stat__top">
+            <p className="ov-stat__label">Total spending</p>
+            <span className="ov-stat__blob" aria-hidden="true">
+              <MiniBlob variant="blue" size={34} />
+            </span>
+          </div>
           <p className="ov-stat__value">{formatPaise(totalSpendingPaise)}</p>
           <p className="ov-stat__note">
             {expenses.length} {expenses.length === 1 ? 'expense' : 'expenses'}
@@ -561,7 +659,7 @@ function DashboardPage() {
         </article>
 
         <article
-          className={`ov-stat ${
+          className={`ov-stat ov-stat--yellow ${
             budgetStatus === 'over'
               ? 'ov-stat--budget-over'
               : budgetStatus === 'warning'
@@ -569,7 +667,12 @@ function DashboardPage() {
                 : ''
           }`}
         >
-          <p className="ov-stat__label">Budget left this month</p>
+          <div className="ov-stat__top">
+            <p className="ov-stat__label">Budget left</p>
+            <span className="ov-stat__blob" aria-hidden="true">
+              <MiniBlob variant="yellow" size={34} />
+            </span>
+          </div>
           {overallBudget ? (
             <>
               <p
@@ -625,12 +728,12 @@ function DashboardPage() {
       <section className="ov-panels" aria-label="Spending breakdown and settlements">
         <article className="ov-card">
           <div className="ov-card__head">
-            <h2 className="ov-card__title">Spending by category</h2>
+            <h2 className="ov-card__title">Where it went</h2>
           </div>
           {categoryTotals.length === 0 ? (
             <p className="ov-empty-inline">No expenses recorded yet.</p>
           ) : (
-            <div className="ov-bars">
+            <div className="ov-bars ov-bars--category">
               {categoryTotals.slice(0, 5).map((item) => (
                 <div key={item.id} className="ov-bar-row">
                   <div className="ov-bar-row__meta">
@@ -659,12 +762,12 @@ function DashboardPage() {
 
         <article className="ov-card">
           <div className="ov-card__head">
-            <h2 className="ov-card__title">Spending by group</h2>
+            <h2 className="ov-card__title">By group</h2>
           </div>
           {groupTotals.length === 0 ? (
             <p className="ov-empty-inline">No groups yet.</p>
           ) : (
-            <div className="ov-bars">
+            <div className="ov-bars ov-bars--group">
               {groupTotals.slice(0, 5).map((item) => (
                 <div key={item.id} className="ov-bar-row">
                   <div className="ov-bar-row__meta">
@@ -693,7 +796,7 @@ function DashboardPage() {
 
         <article className="ov-card">
           <div className="ov-card__head">
-            <h2 className="ov-card__title">To settle</h2>
+            <h2 className="ov-card__title">Time to settle</h2>
           </div>
           {mySettlements.length === 0 ? (
             <p className="ov-empty-inline">Nothing to settle right now.</p>
@@ -705,13 +808,13 @@ function DashboardPage() {
                   ? `You owe ${tx.to?.name || 'Member'}`
                   : `${tx.from?.name || 'Member'} owes you`;
 
-                const overallBudget = budgetSummary?.overall || null;
-  const budgetStatus = overallBudget?.status || null;
-
-  return (
+                return (
                   <div key={key} className="ov-settle-item">
                     <div className="ov-settle-item__top">
-                      <div>
+                      <span className="ov-settle-item__blob" aria-hidden="true">
+                        <MiniBlob variant={tx.isYouOwing ? 'pink' : 'mint'} size={42} />
+                      </span>
+                      <div className="ov-settle-item__info">
                         <p className="ov-settle-item__title">{title}</p>
                         <p className="ov-settle-item__sub">{tx.groupName}</p>
                       </div>
@@ -720,17 +823,38 @@ function DashboardPage() {
                           tx.isYouOwing ? '' : 'ov-settle-item__amount--positive'
                         }`}
                       >
-                        {formatPaise(tx.amount)}
+                        {formatCompactAmount(tx.amount)}
                       </span>
                     </div>
-                    <button
-                      type="button"
-                      className="ov-btn ov-btn--full"
-                      disabled={settlingKey === key}
-                      onClick={() => handleRecordPayment(tx)}
-                    >
-                      {settlingKey === key ? 'Recording…' : 'Record payment'}
-                    </button>
+                    {tx.isYouOwing ? (
+                      <div className="ov-settle-item__actions">
+                        <button
+                          type="button"
+                          className="ov-btn ov-btn--primary ov-btn--pill ov-btn--full"
+                          disabled={rzpKey === key || settlingKey === key}
+                          onClick={() => handleRazorpayPay(tx)}
+                        >
+                          {rzpKey === key ? 'Opening Razorpay…' : 'Pay with Razorpay (Test)'}
+                        </button>
+                        <button
+                          type="button"
+                          className="ov-btn ov-btn--outline-dark ov-btn--pill ov-btn--full"
+                          disabled={settlingKey === key || rzpKey === key}
+                          onClick={() => handleRecordPayment(tx)}
+                        >
+                          {settlingKey === key ? 'Recording…' : 'Record manually'}
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        className="ov-btn ov-btn--outline-dark ov-btn--pill ov-btn--full"
+                        disabled={settlingKey === key}
+                        onClick={() => handleRecordPayment(tx)}
+                      >
+                        {settlingKey === key ? 'Recording…' : 'Record payment'}
+                      </button>
+                    )}
                   </div>
                 );
               })}
@@ -739,11 +863,11 @@ function DashboardPage() {
         </article>
       </section>
 
-      {/* 5. Your groups */}
+      {/* 5. Your crew */}
       <section className="ov-card" aria-labelledby="ov-groups-heading">
         <div className="ov-card__head">
           <h2 id="ov-groups-heading" className="ov-card__title">
-            Your groups
+            Your crew
           </h2>
           <button
             type="button"
@@ -762,20 +886,28 @@ function DashboardPage() {
           </p>
         ) : (
           <div className="ov-groups-grid">
-            {groups.map((group) => {
+            {groups.map((group, idx) => {
               const status = getGroupStatus(group);
-              const overallBudget = budgetSummary?.overall || null;
-  const budgetStatus = overallBudget?.status || null;
+              const crewTones = ['pink', 'mint', 'blue', 'yellow', 'peach'];
+              const blobVariant = group.illustration || crewTones[idx % crewTones.length];
+              const crewToneClass = `ov-group-card--${crewTones[idx % crewTones.length]}`;
 
-  return (
-                <Link key={group.id} to={`/groups/${group.id}`} className="ov-group-card">
-                  <div style={{ minWidth: 0 }}>
+              return (
+                <Link
+                  key={group.id}
+                  to={`/groups/${group.id}`}
+                  className={`ov-group-card ${crewToneClass}`}
+                >
+                  <span className="ov-group-card__blob" aria-hidden="true">
+                    <MiniBlob variant={blobVariant} size={42} />
+                  </span>
+                  <div className="ov-group-card__body">
                     <p className="ov-group-card__name">{group.name}</p>
                     <p className="ov-group-card__meta">
-                      {group.memberCount} {group.memberCount === 1 ? 'member' : 'members'}
+                      {group.memberCount} {group.memberCount === 1 ? 'member' : 'members'} ·{' '}
+                      <span className={status.className}>{status.label}</span>
                     </p>
                   </div>
-                  <span className={status.className}>{status.label}</span>
                 </Link>
               );
             })}
