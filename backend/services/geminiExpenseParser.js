@@ -1,6 +1,6 @@
 import AppError from '../utils/AppError.js';
 
-const DEFAULT_MODEL = 'gemini-2.5-flash';
+const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 const DEFAULT_TIMEOUT_MS = 15000;
 
 const EXPENSE_EXTRACTION_SCHEMA = {
@@ -204,6 +204,15 @@ export const extractExpenseWithGemini = async ({
 
   if (!response?.ok) {
     const status = response?.status || 502;
+    let errDetail = '';
+    try {
+      errDetail = (await response?.text?.()) || '';
+    } catch {
+      errDetail = '';
+    }
+    console.error(
+      `[Gemini Expense Parser] Request failed (model=${model}, status=${status}): ${errDetail.slice(0, 300)}`
+    );
     if (status === 429) {
       throw new AppError('AI service rate limit reached. Please try again shortly.', 429);
     }

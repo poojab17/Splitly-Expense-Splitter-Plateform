@@ -941,3 +941,268 @@
     height: 245px;
   }
 }
+
+
+/* ============================================================
+   Minimal Neutral UI Restyle — Analytics Page
+   ============================================================ */
+
+.dash-shell .analytics-page {
+  gap: 12px;
+}
+
+.dash-shell .analytics-hero {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  box-shadow: none;
+  padding: 14px 16px;
+}
+
+.dash-shell .analytics-hero__eyebrow {
+  background: #f3f4f6;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  color: #374151;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 3px 8px;
+}
+
+.dash-shell .analytics-hero__title {
+  font-family: var(--ui-font);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: #111827;
+}
+
+.dash-shell .analytics-hero__sub {
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.dash-shell .analytics-refresh-btn {
+  border-radius: 6px;
+  border: 1px solid #e5e7eb;
+  background: #ffffff !important;
+  border-color: #e5e7eb !important;
+  color: #111827;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 6px 12px;
+  box-shadow: none;
+}
+
+.dash-shell .analytics-refresh-btn:hover:not(:disabled) {
+  background: #f3f4f6 !important;
+  transform: none;
+}
+
+.dash-shell .analytics-filters,
+.dash-shell .analytics-card,
+.dash-shell .analytics-kpi,
+.dash-shell .analytics-error-card {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+.dash-shell .analytics-filters {
+  padding: 14px 16px;
+  gap: 12px;
+}
+
+.dash-shell .analytics-field__label {
+  font-family: var(--ui-font);
+  font-size: 12px;
+  font-weight: 500;
+  color: #6b7280;
+}
+
+.dash-shell .analytics-select,
+.dash-shell .analytics-date-input {
+  border-radius: 6px;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  color: #111827;
+  font-size: 13px;
+  min-height: 34px;
+  padding: 6px 10px;
+  box-shadow: none;
+}
+
+.dash-shell .analytics-chip {
+  border-radius: 6px;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  color: #374151;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 5px 10px;
+  box-shadow: none;
+}
+
+.dash-shell .analytics-chip--active {
+  background: #111827;
+  border-color: #111827;
+  color: #ffffff;
+}
+
+.dash-shell .analytics-clear-btn {
+  border-radius: 6px;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  color: #374151;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.dash-shell .analytics-kpis {
+  gap: 12px;
+}
+
+.dash-shell .analytics-kpi {
+  padding: 12px 14px;
+}
+
+.dash-shell .analytics-kpi--blue {
+  background: #f2f8ff;
+  border-color: #cfe3fb;
+}
+
+.dash-shell .analytics-kpi--mint {
+  background: #f4fbf0;
+  border-color: #d2ebc2;
+}
+
+.dash-shell .analytics-kpi--peach {
+  background: #fff7f0;
+  border-color: #f7dcc0;
+}
+
+.dash-shell .analytics-kpi--pink {
+  background: #fff5f5;
+  border-color: #f8d2ce;
+}
+
+.dash-shell .analytics-kpi__label {
+  font-size: 12px;
+  font-weight: 500;
+  color: #6b7280;
+}
+
+.dash-shell .analytics-kpi__icon {
+  background: #f3f4f6;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  width: 28px;
+  height: 28px;
+  color: #374151;
+}
+
+.dash-shell .analytics-kpi__value {
+  font-family: var(--ui-font);
+  font-size: 20px;
+  font-weight: 700;
+  color: #111827;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-shell .analytics-kpi__meta {
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.dash-shell .analytics-grid {
+  gap: 12px;
+}
+
+.dash-shell .analytics-card {
+  padding: 14px 16px;
+}
+
+.dash-shell .analytics-card__title {
+  font-family: var(--ui-font);
+  font-size: 13px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.dash-shell .analytics-card__sub {
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.dash-shell .analytics-card__pill {
+  border-radius: 6px;
+  border: 1px solid #e5e7eb;
+  background: #f9fafb;
+  color: #374151;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 3px 8px;
+}
+
+.dash-shell .analytics-member-row,
+.dash-shell .analytics-group-row,
+.dash-shell .analytics-rank-item {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  box-shadow: none;
+}
+
+.dash-shell .analytics-member-avatar {
+  border-radius: 6px;
+  background: #f3f4f6 !important;
+  color: #111827;
+  border: 1px solid #e5e7eb;
+}
+
+.dash-shell .analytics-net-pill--neg {
+  background: #fef3f2;
+  color: #b42318;
+  border: 1px solid #fecdca;
+}
+
+.dash-shell .analytics-net-pill--pos {
+  background: #f3f4f6;
+  color: #111827;
+  border: 1px solid #e5e7eb;
+}
+
+.dash-shell .analytics-progress {
+  background: #f3f4f6;
+  height: 5px;
+}
+
+.dash-shell .analytics-table th {
+  font-size: 12px;
+  font-weight: 500;
+  color: #6b7280;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.dash-shell .analytics-table td {
+  font-size: 13px;
+  color: #111827;
+  border-bottom: 1px solid #f3f4f6;
+}
+
+.dash-shell .analytics-cat-pill,
+.dash-shell .analytics-group-tag {
+  border: 1px solid rgba(17, 24, 39, 0.06);
+  border-radius: 6px;
+  color: #1f2937;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.dash-shell .analytics-amount-cell {
+  font-family: var(--ui-font);
+  font-weight: 600;
+  color: #111827;
+  font-variant-numeric: tabular-nums;
+}

@@ -6,6 +6,7 @@ import {
   Flame,
   ReceiptText,
   RefreshCw,
+  Sparkles,
   TrendingUp,
   Users,
   Wallet,
@@ -13,7 +14,6 @@ import {
 } from 'lucide-react';
 import DashboardLayout from '../layouts/DashboardLayout.jsx';
 import EmptyState from '../components/dashboard/EmptyState.jsx';
-import MiniBlob from '../components/dashboard/MiniBlob.jsx';
 import { fetchAnalytics } from '../services/analyticsService.js';
 import {
   formatDate,
@@ -194,6 +194,14 @@ function AnalyticsPage() {
             </p>
           </div>
           <div className="analytics-hero__actions">
+            <Link
+              to="/insights"
+              className="analytics-refresh-btn"
+              style={{ textDecoration: 'none', background: '#fff9e6', borderColor: '#f6dc8e' }}
+            >
+              <Sparkles size={15} />
+              AI Insights
+            </Link>
             <button
               type="button"
               className="analytics-refresh-btn"
@@ -203,9 +211,6 @@ function AnalyticsPage() {
               <RefreshCw size={15} className={refreshing ? 'analytics-spin' : ''} />
               {refreshing ? 'Refreshing…' : 'Refresh'}
             </button>
-            <div className="analytics-hero__mascot">
-              <MiniBlob variant="pink" size={56} />
-            </div>
           </div>
         </header>
 

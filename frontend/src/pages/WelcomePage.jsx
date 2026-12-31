@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import FramedAuthLayout from '../layouts/FramedAuthLayout.jsx';
 import OAuthButtons from '../components/OAuthButtons.jsx';
 import FormAlert from '../components/FormAlert.jsx';
 import { startOAuthFlow } from '../services/authService.js';
 
 function WelcomePage() {
+  const location = useLocation();
+  const redirectTo = location.state?.from?.pathname || '/dashboard';
   const [loadingProvider, setLoadingProvider] = useState(null);
   const [notice, setNotice] = useState(null);
 
@@ -14,17 +16,15 @@ function WelcomePage() {
     setNotice(null);
 
     try {
-      const result = await startOAuthFlow(provider);
-      setNotice({
-        type: 'info',
-        message: result.message,
-      });
+      const result = await startOAuthFlow(provider, { redirectTo });
+      if (!result?.redirected) {
+        setLoadingProvider(null);
+      }
     } catch (error) {
       setNotice({
         type: 'error',
         message: error.message || 'Unable to start sign-in. Please try again.',
       });
-    } finally {
       setLoadingProvider(null);
     }
   };

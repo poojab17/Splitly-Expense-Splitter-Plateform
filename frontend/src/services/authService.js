@@ -72,11 +72,41 @@ export const requestPasswordReset = async ({ email }) => {
   }
 };
 
-export const startOAuthFlow = async (provider) => {
+export const getOAuthProviders = async () => {
+  try {
+    return await apiRequest('/auth/oauth/providers', {
+      method: 'GET',
+      auth: false,
+    });
+  } catch (error) {
+    throw new Error(
+      getReadableAuthError(error, 'Unable to check sign-in providers right now.')
+    );
+  }
+};
+
+export const startOAuthFlow = async (provider, { redirectTo = '/dashboard' } = {}) => {
   const label = provider === 'apple' ? 'Apple' : 'Google';
-  // Real OAuth requires backend provider credentials and callback routes.
-  return {
-    available: false,
-    message: `${label} sign-in isn't connected yet. Use email sign-in while OAuth is being configured.`,
-  };
+  try {
+    const query = new URLSearchParams({
+      format: 'json',
+      redirect: redirectTo,
+    });
+    const response = await apiRequest(`/auth/oauth/${provider}?${query.toString()}`, {
+      method: 'GET',
+      auth: false,
+    });
+
+    const authUrl = response?.data?.url;
+    if (!authUrl) {
+      throw new Error(`Unable to start ${label} sign-in. Please try again.`);
+    }
+
+    window.location.assign(authUrl);
+    return { redirected: true, url: authUrl };
+  } catch (error) {
+    throw new Error(
+      getReadableAuthError(error, `Unable to start ${label} sign-in right now. Please try again.`)
+    );
+  }
 };

@@ -8,6 +8,8 @@ const stripSensitiveFields = (_doc, ret) => {
   delete ret._id;
   delete ret.__v;
   delete ret.password;
+  delete ret.googleId;
+  delete ret.appleId;
   delete ret.resetPasswordTokenHash;
   delete ret.resetPasswordExpiresAt;
   return ret;
@@ -32,8 +34,25 @@ const userSchema = new mongoose.Schema(
     },
     password: {
       type: String,
-      required: [true, 'Password is required.'],
+      required: function requirePasswordForLocalAuth() {
+        return !this.authProvider || this.authProvider === 'local';
+      },
       minlength: [8, 'Password must be at least 8 characters long.'],
+      select: false,
+    },
+    authProvider: {
+      type: String,
+      enum: ['local', 'google', 'apple'],
+      default: 'local',
+    },
+    googleId: {
+      type: String,
+      default: null,
+      select: false,
+    },
+    appleId: {
+      type: String,
+      default: null,
       select: false,
     },
     avatar: {
@@ -59,14 +78,20 @@ const userSchema = new mongoose.Schema(
   }
 );
 
+userSchema.index({ googleId: 1 }, { unique: true, partialFilterExpression: { googleId: { $type: 'string' } } });
+userSchema.index({ appleId: 1 }, { unique: true, partialFilterExpression: { appleId: { $type: 'string' } } });
+
 userSchema.pre('save', async function hashPasswordOnChange() {
-  if (!this.isModified('password')) {
+  if (!this.isModified('password') || !this.password) {
     return;
   }
   this.password = await bcrypt.hash(this.password, SALT_ROUNDS);
 });
 
 userSchema.methods.comparePassword = function comparePassword(candidatePassword) {
+  if (!this.password) {
+    return Promise.resolve(false);
+  }
   return bcrypt.compare(candidatePassword, this.password);
 };
 
@@ -76,6 +101,7 @@ userSchema.methods.toSafeObject = function toSafeObject() {
     name: this.name,
     email: this.email,
     avatar: this.avatar ?? null,
+    authProvider: this.authProvider || 'local',
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,
   };

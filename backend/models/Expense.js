@@ -172,6 +172,7 @@ const expenseSchema = new mongoose.Schema(
 expenseSchema.index({ groupId: 1, date: -1, createdAt: -1 });
 expenseSchema.index({ groupId: 1, category: 1 });
 expenseSchema.index({ groupId: 1, paidBy: 1 });
+expenseSchema.index({ 'participants.user': 1, date: -1 });
 
 expenseSchema.methods.toSafeObject = function toSafeObject() {
   return {

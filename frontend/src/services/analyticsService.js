@@ -13,3 +13,19 @@ const buildQueryString = (filters = {}) => {
 
 export const fetchAnalytics = (filters = {}) =>
   apiRequest(`/analytics${buildQueryString(filters)}`);
+
+export const fetchSpendingInsights = (period = 'month') =>
+  apiRequest(`/analytics/spending-insights${buildQueryString({ period })}`);
+
+export const fetchBudgets = () => apiRequest('/budgets');
+
+export const saveBudget = ({ category = 'overall', monthlyLimit }) =>
+  apiRequest('/budgets', {
+    method: 'POST',
+    body: { category, monthlyLimit },
+  });
+
+export const deleteBudget = (budgetId) =>
+  apiRequest(`/budgets/${budgetId}`, {
+    method: 'DELETE',
+  });

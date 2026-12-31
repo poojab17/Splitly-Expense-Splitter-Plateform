@@ -51,6 +51,14 @@ export const login = async (req, res) => {
     throw new AppError('Invalid email or password.', 401);
   }
 
+  if (!user.password) {
+    const providerLabel = user.authProvider === 'apple' ? 'Apple' : 'Google';
+    throw new AppError(
+      `This account uses ${providerLabel} sign-in. Please continue with ${providerLabel}.`,
+      401
+    );
+  }
+
   const isPasswordValid = await user.comparePassword(sanitized.password);
   if (!isPasswordValid) {
     throw new AppError('Invalid email or password.', 401);

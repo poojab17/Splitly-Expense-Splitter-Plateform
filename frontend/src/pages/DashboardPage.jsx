@@ -1,17 +1,28 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Check } from 'lucide-react';
 import DashboardLayout from '../layouts/DashboardLayout.jsx';
-import MiniBlob from '../components/dashboard/MiniBlob.jsx';
 import LoadingSkeleton from '../components/dashboard/LoadingSkeleton.jsx';
 import FormAlert from '../components/FormAlert.jsx';
 import CreateGroupModal from '../components/groups/CreateGroupModal.jsx';
 import AddExpenseModal from '../components/expenses/AddExpenseModal.jsx';
+import { getCategoryMeta } from '../components/expenses/expenseConstants.js';
 import { useAuth } from '../hooks/useAuth.js';
 import { createGroup, fetchGroups } from '../services/groupService.js';
 import { createExpense, fetchExpenses } from '../services/expenseService.js';
-import { fetchGroupBalances } from '../services/settlementService.js';
+import { fetchGroupBalances, recordSettlement } from '../services/settlementService.js';
+import { parseExpenseWithAI } from '../services/aiService.js';
 import { formatDate, formatPaise, getFirstName } from '../utils/formatters.js';
+
+function formatCompactAmount(paise) {
+  const rupees = (paise || 0) / 100;
+  const hasDecimals = Math.abs(rupees - Math.round(rupees)) > 0.001;
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    minimumFractionDigits: hasDecimals ? 2 : 0,
+    maximumFractionDigits: hasDecimals ? 2 : 0,
+  }).format(rupees);
+}
 
 function DashboardPage() {
   const { user } = useAuth();
@@ -25,6 +36,16 @@ function DashboardPage() {
 
   const [isCreateGroupOpen, setIsCreateGroupOpen] = useState(false);
   const [isAddExpenseOpen, setIsAddExpenseOpen] = useState(false);
+  const [settlingKey, setSettlingKey] = useState(null);
+  const [settleFeedback, setSettleFeedback] = useState({ type: '', message: '' });
+
+  // Inline Smart Assistant (reuses existing parseExpenseWithAI + createExpense)
+  const [assistantInput, setAssistantInput] = useState('');
+  const [assistantReply, setAssistantReply] = useState('');
+  const [assistantStage, setAssistantStage] = useState('idle');
+  const [assistantResult, setAssistantResult] = useState(null);
+  const [assistantError, setAssistantError] = useState('');
+  const [assistantSuccess, setAssistantSuccess] = useState('');
 
   const loadDashboard = useCallback(async () => {
     setIsLoading(true);
@@ -51,10 +72,14 @@ function DashboardPage() {
                 {
                   myNetBalance: myEntry?.netBalance || 0,
                   isAllSettled: Boolean(res?.data?.isAllSettled),
+                  suggestedSettlements: res?.data?.suggestedSettlements || [],
                 },
               ];
             } catch {
-              return [g.id, { myNetBalance: 0, isAllSettled: true }];
+              return [
+                g.id,
+                { myNetBalance: 0, isAllSettled: true, suggestedSettlements: [] },
+              ];
             }
           })
         );
@@ -83,32 +108,124 @@ function DashboardPage() {
     await loadDashboard();
   };
 
-  const { totalYouOwePaise, totalOwedToYouPaise, netBalancePaise } = useMemo(() => {
+  const {
+    totalYouOwePaise,
+    totalOwedToYouPaise,
+    netBalancePaise,
+    oweGroupCount,
+    owedGroupCount,
+    oweGroups,
+    mySettlements,
+  } = useMemo(() => {
     let owe = 0;
     let owed = 0;
-    Object.values(groupBalances).forEach((entry) => {
-      if (entry.myNetBalance < 0) owe += Math.abs(entry.myNetBalance);
-      else if (entry.myNetBalance > 0) owed += entry.myNetBalance;
+    const oweList = [];
+    let owedCount = 0;
+    const settlements = [];
+
+    groups.forEach((group) => {
+      const entry = groupBalances[group.id];
+      if (!entry) return;
+
+      if (entry.myNetBalance < 0) {
+        owe += Math.abs(entry.myNetBalance);
+        oweList.push(group.name);
+      } else if (entry.myNetBalance > 0) {
+        owed += entry.myNetBalance;
+        owedCount += 1;
+      }
+
+      (entry.suggestedSettlements || []).forEach((tx) => {
+        if (tx.fromUserId === user?.id || tx.toUserId === user?.id) {
+          settlements.push({
+            ...tx,
+            groupId: group.id,
+            groupName: group.name,
+            isYouOwing: tx.fromUserId === user?.id,
+          });
+        }
+      });
     });
+
     return {
       totalYouOwePaise: owe,
       totalOwedToYouPaise: owed,
       netBalancePaise: owed - owe,
+      oweGroupCount: oweList.length,
+      owedGroupCount: owedCount,
+      oweGroups: oweList,
+      mySettlements: settlements,
     };
-  }, [groupBalances]);
+  }, [groups, groupBalances, user?.id]);
+
+  const {
+    totalSpendingPaise,
+    averageExpensePaise,
+    largestExpensePaise,
+    categoryTotals,
+    groupTotals,
+  } = useMemo(() => {
+    let total = 0;
+    let largest = 0;
+    const catMap = new Map();
+    const grpMap = new Map();
+
+    groups.forEach((g) => {
+      grpMap.set(g.id, { id: g.id, name: g.name, amount: 0 });
+    });
+
+    expenses.forEach((exp) => {
+      const amount = exp.amount || 0;
+      total += amount;
+      if (amount > largest) largest = amount;
+
+      const catId = exp.category || 'other';
+      catMap.set(catId, (catMap.get(catId) || 0) + amount);
+
+      const gId = typeof exp.groupId === 'object' ? exp.groupId?.id : exp.groupId;
+      const gName = typeof exp.groupId === 'object' ? exp.groupId?.name : 'Group';
+      if (gId) {
+        const existing = grpMap.get(gId) || { id: gId, name: gName, amount: 0 };
+        existing.amount += amount;
+        grpMap.set(gId, existing);
+      }
+    });
+
+    const categories = Array.from(catMap.entries())
+      .map(([id, amount]) => ({
+        id,
+        label: getCategoryMeta(id).label,
+        amount,
+      }))
+      .sort((a, b) => b.amount - a.amount);
+
+    const groupRows = Array.from(grpMap.values()).sort((a, b) => b.amount - a.amount);
+
+    return {
+      totalSpendingPaise: total,
+      averageExpensePaise: expenses.length > 0 ? Math.round(total / expenses.length) : 0,
+      largestExpensePaise: largest,
+      categoryTotals: categories,
+      groupTotals: groupRows,
+    };
+  }, [expenses, groups]);
+
+  const maxCategoryAmount = categoryTotals[0]?.amount || 1;
+  const maxGroupAmount = groupTotals[0]?.amount || 1;
 
   const hasGroups = groups.length > 0;
-  const hasExpenses = expenses.length > 0;
   const isAllSettled = totalYouOwePaise === 0 && totalOwedToYouPaise === 0;
   const firstName = getFirstName(user?.name);
 
-  const greetingSubtitle = isAllSettled
-    ? "You're all settled up. Nothing to pay, nothing to collect."
-    : netBalancePaise > 0
-      ? `You're owed ${formatPaise(netBalancePaise)} overall.`
-      : netBalancePaise < 0
-        ? `You owe ${formatPaise(Math.abs(netBalancePaise))} overall.`
-        : 'Balances are even across your active groups.';
+  const summarySubtitle = isAllSettled
+    ? `Hey ${firstName}, you're all settled up.`
+    : netBalancePaise < 0
+      ? `Hey ${firstName}, you owe ${formatPaise(Math.abs(netBalancePaise))}${
+          oweGroups.length === 1 ? ` in ${oweGroups[0]}` : ` across ${oweGroups.length} groups`
+        }.`
+      : netBalancePaise > 0
+        ? `Hey ${firstName}, you're owed ${formatPaise(netBalancePaise)} overall.`
+        : `Hey ${firstName}, your balances are even across active groups.`;
 
   const handleSettleUpClick = () => {
     if (groups.length === 1) {
@@ -118,213 +235,551 @@ function DashboardPage() {
     }
   };
 
-  const getGroupStatusLabel = (group) => {
-    const info = groupBalances[group.id];
-    if (!info || info.isAllSettled || info.myNetBalance === 0) return 'settled';
-    if (info.myNetBalance > 0) return `owed ${formatPaise(info.myNetBalance)}`;
-    return `owe ${formatPaise(Math.abs(info.myNetBalance))}`;
+  const handleRecordPayment = async (tx) => {
+    const key = `${tx.groupId}-${tx.fromUserId}-${tx.toUserId}-${tx.amount}`;
+    const fromLabel = tx.isYouOwing ? 'You' : tx.from?.name || 'Member';
+    const toLabel = tx.isYouOwing ? tx.to?.name || 'Member' : 'You';
+    const confirmed = window.confirm(
+      `Record payment: ${fromLabel} paid ${toLabel} ${formatPaise(tx.amount)} in ${tx.groupName}?`
+    );
+    if (!confirmed) return;
+
+    setSettlingKey(key);
+    setSettleFeedback({ type: '', message: '' });
+    try {
+      await recordSettlement({
+        groupId: tx.groupId,
+        fromUser: tx.fromUserId,
+        toUser: tx.toUserId,
+        amount: tx.amount,
+        idempotencyKey: `${key}-${Date.now()}`,
+      });
+      setSettleFeedback({
+        type: 'success',
+        message: `Payment of ${formatPaise(tx.amount)} recorded in ${tx.groupName}.`,
+      });
+      await loadDashboard();
+    } catch (err) {
+      setSettleFeedback({
+        type: 'error',
+        message: err.message || 'Could not record payment.',
+      });
+    } finally {
+      setSettlingKey(null);
+    }
   };
+
+  const runAssistantParse = async ({ replyText = '' } = {}) => {
+    const trimmed = assistantInput.trim();
+    if (!trimmed) {
+      setAssistantError('Enter an expense description first.');
+      return;
+    }
+
+    setAssistantError('');
+    setAssistantSuccess('');
+    setAssistantStage('processing');
+
+    try {
+      const response = await parseExpenseWithAI({
+        input: trimmed,
+        groupId: 'auto',
+        clarificationAnswer: replyText.trim() || undefined,
+      });
+      const data = response?.data;
+      setAssistantResult(data);
+      setAssistantStage(data?.needsClarification ? 'clarification' : 'preview');
+    } catch (err) {
+      setAssistantError(err.message || 'Could not evaluate that expense.');
+      setAssistantStage('idle');
+    }
+  };
+
+  const handleAssistantSubmit = (event) => {
+    event.preventDefault();
+    setAssistantReply('');
+    runAssistantParse();
+  };
+
+  const handleAssistantClarify = (event) => {
+    event.preventDefault();
+    if (!assistantReply.trim()) {
+      setAssistantError('Please answer the question to continue.');
+      return;
+    }
+    runAssistantParse({ replyText: assistantReply });
+    setAssistantReply('');
+  };
+
+  const handleConfirmAssistantDraft = async () => {
+    const draft = assistantResult?.draft;
+    if (!draft?.groupId || !draft?.paidBy || !draft?.participants?.length || !draft?.amount) {
+      setAssistantError('Some required details are missing. Please try again.');
+      return;
+    }
+
+    setAssistantError('');
+    setAssistantStage('saving');
+    try {
+      const participantsPayload =
+        draft.splitType === 'equal'
+          ? draft.participants.map((userId) => ({ user: userId }))
+          : draft.splitType === 'percentage'
+            ? draft.shares.map((s) => ({ user: s.user, percentageBps: s.percentageBps }))
+            : draft.shares.map((s) => ({ user: s.user, share: s.share }));
+
+      await createExpense({
+        groupId: draft.groupId,
+        description: draft.description,
+        amount: draft.amount,
+        paidBy: draft.paidBy,
+        participants: participantsPayload,
+        splitType: draft.splitType,
+        category: draft.category,
+        date: draft.expenseDate,
+        notes: draft.notes || '',
+      });
+
+      setAssistantSuccess(`Added "${draft.description}" (${formatPaise(draft.amount)}).`);
+      setAssistantInput('');
+      setAssistantResult(null);
+      setAssistantStage('idle');
+      await loadDashboard();
+    } catch (err) {
+      setAssistantError(err.message || 'Could not save the expense.');
+      setAssistantStage('preview');
+    }
+  };
+
+  const resetAssistant = () => {
+    setAssistantResult(null);
+    setAssistantReply('');
+    setAssistantError('');
+    setAssistantSuccess('');
+    setAssistantStage('idle');
+  };
+
+  const getGroupStatus = (group) => {
+    const info = groupBalances[group.id];
+    if (!info || info.isAllSettled || info.myNetBalance === 0) {
+      return { label: 'Settled', className: 'ov-group-card__status' };
+    }
+    if (info.myNetBalance < 0) {
+      return {
+        label: `You owe ${formatCompactAmount(Math.abs(info.myNetBalance))}`,
+        className: 'ov-group-card__status ov-group-card__status--owe',
+      };
+    }
+    return {
+      label: `Owed ${formatCompactAmount(info.myNetBalance)}`,
+      className: 'ov-group-card__status ov-group-card__status--owed',
+    };
+  };
+
+  const getMySharePaise = (exp) => {
+    const participants = Array.isArray(exp.participants) ? exp.participants : [];
+    const match = participants.find((p) => {
+      const uid = typeof p.user === 'object' ? p.user?.id : p.user;
+      return uid === user?.id;
+    });
+    return match ? match.share || 0 : 0;
+  };
+
+  const draft = assistantResult?.draft || null;
 
   return (
     <DashboardLayout>
       {error && <FormAlert type="error" message={error} />}
+      {settleFeedback.message && (
+        <FormAlert type={settleFeedback.type || 'info'} message={settleFeedback.message} />
+      )}
 
-      {/* Greeting Banner */}
-      <section className="mock-hero" aria-label="Welcome greeting">
-        <div className="mock-hero__left">
-          <div className="mock-hero__blob" aria-hidden="true">
-            <MiniBlob variant="mint" size={44} />
-          </div>
-          <div className="mock-hero__text">
-            <h1 className="mock-hero__title">Hey, {firstName}!</h1>
-            <p className="mock-hero__subtitle">{greetingSubtitle}</p>
-          </div>
+      {/* 1. Title, summary line, Settle up & Add expense */}
+      <header className="ov-header">
+        <div>
+          <h1 className="ov-title">Overview</h1>
+          <p className="ov-subtitle">{summarySubtitle}</p>
         </div>
 
-        <div className="mock-hero__actions">
-          <button
-            type="button"
-            className="mock-btn mock-btn--dark"
-            onClick={() => (hasGroups ? setIsAddExpenseOpen(true) : setIsCreateGroupOpen(true))}
-          >
-            + Add expense
-          </button>
-          <button
-            type="button"
-            className="mock-btn mock-btn--light"
-            onClick={handleSettleUpClick}
-          >
+        <div className="ov-header__actions">
+          <button type="button" className="ov-btn" onClick={handleSettleUpClick}>
             Settle up
           </button>
+          <button
+            type="button"
+            className="ov-btn ov-btn--primary"
+            onClick={() => (hasGroups ? setIsAddExpenseOpen(true) : setIsCreateGroupOpen(true))}
+          >
+            Add expense
+          </button>
         </div>
-      </section>
+      </header>
 
-      {/* Balance Stat Cards */}
-      <section className="mock-stats" aria-label="Balance summary">
-        <article className="mock-stat mock-stat--owe">
-          <p className="mock-stat__label">You owe</p>
-          <p className="mock-stat__value">{formatPaise(totalYouOwePaise)}</p>
-          <p className="mock-stat__note">Across active groups</p>
-        </article>
+      {/* 2. Smart Assistant input */}
+      <section className="ov-card" aria-labelledby="ov-assistant-heading">
+        <div className="ov-card__head">
+          <h2 id="ov-assistant-heading" className="ov-card__title">
+            Smart Assistant
+          </h2>
+        </div>
 
-        <article className="mock-stat mock-stat--owed">
-          <p className="mock-stat__label">You are owed</p>
-          <p className="mock-stat__value">{formatPaise(totalOwedToYouPaise)}</p>
-          <p className="mock-stat__note">Waiting to be settled</p>
-        </article>
+        <form className="ov-assistant-form" onSubmit={handleAssistantSubmit}>
+          <input
+            type="text"
+            className="ov-assistant-input"
+            value={assistantInput}
+            onChange={(e) => setAssistantInput(e.target.value)}
+            placeholder="Try: I paid 900 for pizza in Goa trip"
+            aria-label="Describe an expense for Smart Assistant"
+            disabled={assistantStage === 'processing' || assistantStage === 'saving'}
+          />
+          <button
+            type="submit"
+            className="ov-btn ov-btn--primary"
+            disabled={
+              assistantStage === 'processing' ||
+              assistantStage === 'saving' ||
+              !assistantInput.trim()
+            }
+          >
+            {assistantStage === 'processing' ? 'Evaluating…' : 'Evaluate'}
+          </button>
+        </form>
 
-        <article className="mock-stat mock-stat--net">
-          <p className="mock-stat__label">Net balance</p>
-          <p className="mock-stat__value">
-            {netBalancePaise > 0 ? '+' : ''}
-            {formatPaise(netBalancePaise)}
-          </p>
-          <p className="mock-stat__note">
-            {isAllSettled ? 'All square' : 'Owed minus owing'}
-          </p>
-        </article>
-      </section>
+        {(assistantError ||
+          assistantSuccess ||
+          assistantStage === 'clarification' ||
+          assistantStage === 'preview' ||
+          assistantStage === 'saving') && (
+          <div className="ov-assistant-feedback">
+            {assistantError && <p className="ov-assistant-error">{assistantError}</p>}
+            {assistantSuccess && <p className="ov-assistant-success">{assistantSuccess}</p>}
 
-      {/* Main Split Panels */}
-      <div className="mock-panels">
-        {/* Left: Your groups */}
-        <section className="mock-panel" aria-labelledby="dash-groups-heading">
-          <div className="mock-panel__head">
-            <h2 id="dash-groups-heading" className="mock-panel__title">
-              Your groups
-            </h2>
-            <Link to="/groups" className="mock-panel__link">
-              View all
-            </Link>
-          </div>
+            {assistantStage === 'clarification' && assistantResult && (
+              <>
+                {assistantResult.clarificationQuestions?.length > 0 && (
+                  <ul className="ov-assistant-questions">
+                    {assistantResult.clarificationQuestions.map((q) => (
+                      <li key={q}>{q}</li>
+                    ))}
+                  </ul>
+                )}
+                <form className="ov-assistant-reply-row" onSubmit={handleAssistantClarify}>
+                  <input
+                    type="text"
+                    className="ov-assistant-input"
+                    value={assistantReply}
+                    onChange={(e) => setAssistantReply(e.target.value)}
+                    placeholder="Type your answer..."
+                  />
+                  <button type="submit" className="ov-btn ov-btn--primary">
+                    Update
+                  </button>
+                  <button type="button" className="ov-btn" onClick={resetAssistant}>
+                    Cancel
+                  </button>
+                </form>
+              </>
+            )}
 
-          {isLoading ? (
-            <LoadingSkeleton rows={2} />
-          ) : (
-            <div className="mock-group-list">
-              {groups.slice(0, 4).map((group) => (
-                <Link
-                  key={group.id}
-                  to={`/groups/${group.id}`}
-                  className="mock-group-row"
-                >
-                  <div className="mock-group-row__left">
-                    <span
-                      className="mock-group-row__icon"
-                      style={{ backgroundColor: group.color || '#d8e6ff' }}
-                      aria-hidden="true"
-                    >
-                      <MiniBlob variant={group.illustration || 'blue'} size={34} />
-                    </span>
-                    <div className="mock-group-row__meta">
-                      <p className="mock-group-row__name">{group.name}</p>
-                      <p className="mock-group-row__sub">
-                        {group.memberCount} {group.memberCount === 1 ? 'member' : 'members'} ·{' '}
-                        {getGroupStatusLabel(group)}
-                      </p>
-                    </div>
-                  </div>
-                  <ArrowRight size={16} className="mock-group-row__arrow" aria-hidden="true" />
-                </Link>
-              ))}
-
-              <button
-                type="button"
-                className="mock-create-dashed"
-                onClick={() => setIsCreateGroupOpen(true)}
-              >
-                + Create group
-              </button>
-            </div>
-          )}
-        </section>
-
-        {/* Right: Get started / Recent activity */}
-        <section className="mock-panel mock-panel--relative" aria-labelledby="dash-right-heading">
-          <div className="mock-panel__head">
-            <h2 id="dash-right-heading" className="mock-panel__title">
-              {hasExpenses ? 'Recent activity' : 'Get started'}
-            </h2>
-            {hasExpenses && (
-              <Link to="/expenses" className="mock-panel__link">
-                View all
-              </Link>
+            {(assistantStage === 'preview' || assistantStage === 'saving') && draft && (
+              <div className="ov-assistant-preview">
+                <div>
+                  <p className="ov-assistant-preview__title">
+                    {draft.description} · {formatPaise(draft.amount)}
+                  </p>
+                  <p className="ov-assistant-preview__meta">
+                    {draft.groupName || 'Group'} · Paid by {draft.paidByDetails?.name || 'Member'}{' '}
+                    · {getCategoryMeta(draft.category).label}
+                  </p>
+                </div>
+                <div className="ov-assistant-preview__actions">
+                  <button
+                    type="button"
+                    className="ov-btn ov-btn--primary"
+                    onClick={handleConfirmAssistantDraft}
+                    disabled={assistantStage === 'saving'}
+                  >
+                    {assistantStage === 'saving' ? 'Saving…' : 'Confirm & add'}
+                  </button>
+                  <button
+                    type="button"
+                    className="ov-btn"
+                    onClick={resetAssistant}
+                    disabled={assistantStage === 'saving'}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
             )}
           </div>
+        )}
+      </section>
 
-          {hasExpenses ? (
-            <div className="mock-activity-list">
-              {expenses.slice(0, 5).map((exp) => {
-                const groupName =
-                  typeof exp.groupId === 'object' ? exp.groupId?.name : '';
+      {/* 3. Four Stats */}
+      <section className="ov-stats" aria-label="Spending summary">
+        <article className="ov-stat">
+          <p className="ov-stat__label">You owe</p>
+          <p
+            className={`ov-stat__value ${
+              totalYouOwePaise > 0 ? 'ov-stat__value--owed' : ''
+            }`}
+          >
+            {formatPaise(totalYouOwePaise)}
+          </p>
+          <p className="ov-stat__note">
+            {oweGroupCount === 0
+              ? 'All settled'
+              : `${oweGroupCount} ${oweGroupCount === 1 ? 'group' : 'groups'}`}
+          </p>
+        </article>
+
+        <article className="ov-stat">
+          <p className="ov-stat__label">You are owed</p>
+          <p className="ov-stat__value">{formatPaise(totalOwedToYouPaise)}</p>
+          <p className="ov-stat__note">
+            {owedGroupCount === 0
+              ? 'Nothing pending'
+              : `${owedGroupCount} ${owedGroupCount === 1 ? 'group' : 'groups'}`}
+          </p>
+        </article>
+
+        <article className="ov-stat">
+          <p className="ov-stat__label">Total group spending</p>
+          <p className="ov-stat__value">{formatPaise(totalSpendingPaise)}</p>
+          <p className="ov-stat__note">
+            {expenses.length} {expenses.length === 1 ? 'expense' : 'expenses'}
+          </p>
+        </article>
+
+        <article className="ov-stat">
+          <p className="ov-stat__label">Average expense</p>
+          <p className="ov-stat__value">{formatPaise(averageExpensePaise)}</p>
+          <p className="ov-stat__note">Largest {formatPaise(largestExpensePaise)}</p>
+        </article>
+      </section>
+
+      {/* 4. Three Panels: category, group, to settle */}
+      <section className="ov-panels" aria-label="Spending breakdown and settlements">
+        <article className="ov-card">
+          <div className="ov-card__head">
+            <h2 className="ov-card__title">Spending by category</h2>
+          </div>
+          {categoryTotals.length === 0 ? (
+            <p className="ov-empty-inline">No expenses recorded yet.</p>
+          ) : (
+            <div className="ov-bars">
+              {categoryTotals.slice(0, 5).map((item) => (
+                <div key={item.id} className="ov-bar-row">
+                  <div className="ov-bar-row__meta">
+                    <span className="ov-bar-row__label">{item.label}</span>
+                    <span className="ov-bar-row__amount">
+                      {formatCompactAmount(item.amount)}
+                    </span>
+                  </div>
+                  <div className="ov-bar-track">
+                    <div
+                      className="ov-bar-fill"
+                      style={{
+                        width: `${
+                          item.amount > 0
+                            ? Math.max(4, Math.round((item.amount / maxCategoryAmount) * 100))
+                            : 0
+                        }%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </article>
+
+        <article className="ov-card">
+          <div className="ov-card__head">
+            <h2 className="ov-card__title">Spending by group</h2>
+          </div>
+          {groupTotals.length === 0 ? (
+            <p className="ov-empty-inline">No groups yet.</p>
+          ) : (
+            <div className="ov-bars">
+              {groupTotals.slice(0, 5).map((item) => (
+                <div key={item.id} className="ov-bar-row">
+                  <div className="ov-bar-row__meta">
+                    <span className="ov-bar-row__label">{item.name}</span>
+                    <span className="ov-bar-row__amount">
+                      {formatCompactAmount(item.amount)}
+                    </span>
+                  </div>
+                  <div className="ov-bar-track">
+                    <div
+                      className="ov-bar-fill"
+                      style={{
+                        width: `${
+                          item.amount > 0
+                            ? Math.max(4, Math.round((item.amount / maxGroupAmount) * 100))
+                            : 0
+                        }%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </article>
+
+        <article className="ov-card">
+          <div className="ov-card__head">
+            <h2 className="ov-card__title">To settle</h2>
+          </div>
+          {mySettlements.length === 0 ? (
+            <p className="ov-empty-inline">Nothing to settle right now.</p>
+          ) : (
+            <div className="ov-settle-list">
+              {mySettlements.slice(0, 3).map((tx) => {
+                const key = `${tx.groupId}-${tx.fromUserId}-${tx.toUserId}-${tx.amount}`;
+                const title = tx.isYouOwing
+                  ? `You owe ${tx.to?.name || 'Member'}`
+                  : `${tx.from?.name || 'Member'} owes you`;
+
                 return (
-                  <Link
-                    key={exp.id}
-                    to={
-                      typeof exp.groupId === 'object' && exp.groupId?.id
-                        ? `/groups/${exp.groupId.id}`
-                        : '/expenses'
-                    }
-                    className="mock-activity-row"
-                  >
-                    <div>
-                      <p className="mock-activity-row__title">{exp.description}</p>
-                      <p className="mock-activity-row__sub">
-                        {groupName ? `${groupName} · ` : ''}
-                        {formatDate(exp.date)}
-                      </p>
+                  <div key={key} className="ov-settle-item">
+                    <div className="ov-settle-item__top">
+                      <div>
+                        <p className="ov-settle-item__title">{title}</p>
+                        <p className="ov-settle-item__sub">{tx.groupName}</p>
+                      </div>
+                      <span
+                        className={`ov-settle-item__amount ${
+                          tx.isYouOwing ? '' : 'ov-settle-item__amount--positive'
+                        }`}
+                      >
+                        {formatPaise(tx.amount)}
+                      </span>
                     </div>
-                    <strong className="mock-activity-row__amount">
-                      {formatPaise(exp.amount)}
-                    </strong>
-                  </Link>
+                    <button
+                      type="button"
+                      className="ov-btn ov-btn--full"
+                      disabled={settlingKey === key}
+                      onClick={() => handleRecordPayment(tx)}
+                    >
+                      {settlingKey === key ? 'Recording…' : 'Record payment'}
+                    </button>
+                  </div>
                 );
               })}
             </div>
-          ) : (
-            <div className="mock-steps">
-              <button
-                type="button"
-                className="mock-step"
-                onClick={() => setIsCreateGroupOpen(true)}
-              >
-                <span
-                  className={`mock-step__circle ${hasGroups ? 'mock-step__circle--done' : ''}`}
-                >
-                  {hasGroups ? <Check size={16} strokeWidth={2.8} aria-hidden="true" /> : '1'}
-                </span>
-                <span className="mock-step__label">Create a group</span>
-              </button>
-
-              <button
-                type="button"
-                className="mock-step"
-                onClick={() => (hasGroups ? setIsAddExpenseOpen(true) : setIsCreateGroupOpen(true))}
-              >
-                <span className="mock-step__circle">2</span>
-                <span className="mock-step__label">Add your first expense</span>
-              </button>
-
-              <button
-                type="button"
-                className="mock-step"
-                onClick={handleSettleUpClick}
-              >
-                <span className="mock-step__circle">3</span>
-                <span className="mock-step__label">Settle up with friends</span>
-              </button>
-
-              <p className="mock-steps__hint">
-                Your recent activity will appear here after your first expense.
-              </p>
-            </div>
           )}
+        </article>
+      </section>
 
-          <div className="mock-corner-mascot" aria-hidden="true">
-            <MiniBlob variant="peach" size={50} />
+      {/* 5. Your groups */}
+      <section className="ov-card" aria-labelledby="ov-groups-heading">
+        <div className="ov-card__head">
+          <h2 id="ov-groups-heading" className="ov-card__title">
+            Your groups
+          </h2>
+          <button
+            type="button"
+            className="ov-card__link"
+            onClick={() => setIsCreateGroupOpen(true)}
+          >
+            + Create group
+          </button>
+        </div>
+
+        {isLoading ? (
+          <LoadingSkeleton rows={2} />
+        ) : groups.length === 0 ? (
+          <p className="ov-empty-inline">
+            No groups yet. Create a group to start splitting expenses.
+          </p>
+        ) : (
+          <div className="ov-groups-grid">
+            {groups.map((group) => {
+              const status = getGroupStatus(group);
+              return (
+                <Link key={group.id} to={`/groups/${group.id}`} className="ov-group-card">
+                  <div style={{ minWidth: 0 }}>
+                    <p className="ov-group-card__name">{group.name}</p>
+                    <p className="ov-group-card__meta">
+                      {group.memberCount} {group.memberCount === 1 ? 'member' : 'members'}
+                    </p>
+                  </div>
+                  <span className={status.className}>{status.label}</span>
+                </Link>
+              );
+            })}
           </div>
-        </section>
-      </div>
+        )}
+      </section>
+
+      {/* 6. Recent activity table */}
+      <section className="ov-card" aria-labelledby="ov-activity-heading">
+        <div className="ov-card__head">
+          <h2 id="ov-activity-heading" className="ov-card__title">
+            Recent activity
+          </h2>
+          <Link to="/expenses" className="ov-card__link">
+            View all
+          </Link>
+        </div>
+
+        {isLoading ? (
+          <LoadingSkeleton rows={3} />
+        ) : expenses.length === 0 ? (
+          <p className="ov-empty-inline">
+            Your recent expenses will appear here once you add one.
+          </p>
+        ) : (
+          <div className="ov-table-wrap">
+            <table className="ov-table">
+              <thead>
+                <tr>
+                  <th>Expense</th>
+                  <th>Category</th>
+                  <th>Group</th>
+                  <th>Paid by</th>
+                  <th className="ov-num">Date</th>
+                  <th className="ov-num">Your share</th>
+                  <th className="ov-num">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                {expenses.slice(0, 8).map((exp) => {
+                  const categoryMeta = getCategoryMeta(exp.category);
+                  const groupObj = typeof exp.groupId === 'object' ? exp.groupId : null;
+                  const payerObj = typeof exp.paidBy === 'object' ? exp.paidBy : null;
+                  const payerLabel =
+                    payerObj?.id === user?.id ? 'You' : payerObj?.name || 'Member';
+                  const myShare = getMySharePaise(exp);
+
+                  return (
+                    <tr key={exp.id}>
+                      <td>
+                        <Link
+                          to={groupObj?.id ? `/groups/${groupObj.id}` : '/expenses'}
+                          className="ov-table-link"
+                        >
+                          {exp.description}
+                        </Link>
+                      </td>
+                      <td>{categoryMeta.label}</td>
+                      <td>{groupObj?.name || '—'}</td>
+                      <td>{payerLabel}</td>
+                      <td className="ov-num">{formatDate(exp.date)}</td>
+                      <td className="ov-num">{formatPaise(myShare)}</td>
+                      <td className="ov-num">{formatPaise(exp.amount)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
 
       <CreateGroupModal
         isOpen={isCreateGroupOpen}

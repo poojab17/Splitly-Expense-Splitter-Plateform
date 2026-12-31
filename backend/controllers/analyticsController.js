@@ -38,6 +38,26 @@ const toPercentage = (part, total) => {
   return Math.round((part / total) * 10000) / 100;
 };
 
+const parseStrictDate = (raw, label) => {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    const [y, m, d] = raw.split('-').map(Number);
+    const check = new Date(Date.UTC(y, m - 1, d));
+    if (
+      check.getUTCFullYear() !== y ||
+      check.getUTCMonth() !== m - 1 ||
+      check.getUTCDate() !== d
+    ) {
+      throw new AppError(`Invalid ${label} filter.`, 400);
+    }
+    return check;
+  }
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) {
+    throw new AppError(`Invalid ${label} filter.`, 400);
+  }
+  return parsed;
+};
+
 const parseDateRange = (query = {}) => {
   const fromRaw = typeof query.fromDate === 'string' ? query.fromDate.trim() : '';
   const toRaw = typeof query.toDate === 'string' ? query.toDate.trim() : '';
@@ -46,18 +66,12 @@ const parseDateRange = (query = {}) => {
   let to = null;
 
   if (fromRaw) {
-    from = new Date(fromRaw);
-    if (Number.isNaN(from.getTime())) {
-      throw new AppError('Invalid fromDate filter.', 400);
-    }
+    from = parseStrictDate(fromRaw, 'fromDate');
     from.setUTCHours(0, 0, 0, 0);
   }
 
   if (toRaw) {
-    to = new Date(toRaw);
-    if (Number.isNaN(to.getTime())) {
-      throw new AppError('Invalid toDate filter.', 400);
-    }
+    to = parseStrictDate(toRaw, 'toDate');
     to.setUTCHours(23, 59, 59, 999);
   }
 

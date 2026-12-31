@@ -33,6 +33,26 @@ const touchGroupActivity = async (groupId) => {
   await Group.findByIdAndUpdate(groupId, { $set: { updatedAt: new Date() } });
 };
 
+const parseStrictFilterDate = (raw, label) => {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    const [y, m, d] = raw.split('-').map(Number);
+    const check = new Date(Date.UTC(y, m - 1, d));
+    if (
+      check.getUTCFullYear() !== y ||
+      check.getUTCMonth() !== m - 1 ||
+      check.getUTCDate() !== d
+    ) {
+      throw new AppError(`Invalid ${label} filter.`, 400);
+    }
+    return check;
+  }
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) {
+    throw new AppError(`Invalid ${label} filter.`, 400);
+  }
+  return parsed;
+};
+
 const buildExpenseFilters = (query = {}) => {
   const filters = {};
 
@@ -57,10 +77,7 @@ const buildExpenseFilters = (query = {}) => {
   }
 
   if (typeof query.date === 'string' && query.date.trim()) {
-    const target = new Date(query.date.trim());
-    if (Number.isNaN(target.getTime())) {
-      throw new AppError('Invalid date filter.', 400);
-    }
+    const target = parseStrictFilterDate(query.date.trim(), 'date');
     const start = new Date(target);
     start.setUTCHours(0, 0, 0, 0);
     const end = new Date(target);
@@ -72,18 +89,12 @@ const buildExpenseFilters = (query = {}) => {
     if (fromRaw || toRaw) {
       filters.date = {};
       if (fromRaw) {
-        const from = new Date(fromRaw);
-        if (Number.isNaN(from.getTime())) {
-          throw new AppError('Invalid fromDate filter.', 400);
-        }
+        const from = parseStrictFilterDate(fromRaw, 'fromDate');
         from.setUTCHours(0, 0, 0, 0);
         filters.date.$gte = from;
       }
       if (toRaw) {
-        const to = new Date(toRaw);
-        if (Number.isNaN(to.getTime())) {
-          throw new AppError('Invalid toDate filter.', 400);
-        }
+        const to = parseStrictFilterDate(toRaw, 'toDate');
         to.setUTCHours(23, 59, 59, 999);
         filters.date.$lte = to;
       }

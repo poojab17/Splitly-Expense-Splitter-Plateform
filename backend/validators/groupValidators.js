@@ -5,7 +5,10 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const normalizeString = (value) => (typeof value === 'string' ? value.trim() : '');
 
-export const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
+const OBJECT_ID_PATTERN = /^[0-9a-fA-F]{24}$/;
+
+export const isValidObjectId = (id) =>
+  typeof id === 'string' && OBJECT_ID_PATTERN.test(id) && mongoose.Types.ObjectId.isValid(id);
 
 export const validateCreateGroupInput = (body = {}) => {
   const name = normalizeString(body.name);

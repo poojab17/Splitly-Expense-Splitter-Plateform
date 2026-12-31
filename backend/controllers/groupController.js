@@ -4,6 +4,8 @@ import Settlement from '../models/Settlement.js';
 import User from '../models/User.js';
 import AppError from '../utils/AppError.js';
 import { sendResponse } from '../utils/response.js';
+import { runWithOptionalTransaction } from '../utils/dbTransaction.js';
+import { calculateGroupBalances } from '../utils/settlementCalculator.js';
 import {
   isValidObjectId,
   validateAddMemberInput,
@@ -133,9 +135,12 @@ export const deleteGroup = async (req, res) => {
     throw new AppError('Only the group creator can delete this group.', 403);
   }
 
-  await Expense.deleteMany({ groupId: group._id });
-  await Settlement.deleteMany({ groupId: group._id });
-  await group.deleteOne();
+  await runWithOptionalTransaction(async (session) => {
+    const opts = session ? { session } : {};
+    await Expense.deleteMany({ groupId: group._id }, opts);
+    await Settlement.deleteMany({ groupId: group._id }, opts);
+    await Group.deleteOne({ _id: group._id }, opts);
+  });
 
   return sendResponse(res, 200, {
     success: true,
@@ -200,6 +205,26 @@ export const removeMember = async (req, res) => {
 
   if (!hasMember(group, targetUserId)) {
     throw new AppError('User is not a member of this group.', 404);
+  }
+
+  // Prevent removing a member who still has an unsettled balance in this group
+  const [groupExpenses, groupSettlements] = await Promise.all([
+    Expense.find({ groupId: group._id }).lean(),
+    Settlement.find({ groupId: group._id }).lean(),
+  ]);
+  const balances = calculateGroupBalances({
+    members: group.members,
+    expenses: groupExpenses,
+    settlements: groupSettlements,
+  });
+  const targetBalance = balances.find((b) => b.userId === targetUserId)?.netBalance || 0;
+  if (targetBalance !== 0) {
+    const rupees = (Math.abs(targetBalance) / 100).toFixed(2);
+    const direction = targetBalance < 0 ? `owes ₹${rupees}` : `is owed ₹${rupees}`;
+    throw new AppError(
+      `Cannot remove this member while they have an unsettled balance (${direction}). Settle up first.`,
+      409
+    );
   }
 
   group.members = group.members.filter((memberId) => memberId.toString() !== targetUserId);
