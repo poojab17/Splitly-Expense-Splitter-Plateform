@@ -48,6 +48,7 @@ const normalizeParticipants = (rawParticipants) => {
       if (item.share !== undefined) entry.share = item.share;
       if (item.percentage !== undefined) entry.percentage = item.percentage;
       if (item.percentageBps !== undefined) entry.percentageBps = item.percentageBps;
+      if (item.sharesCount !== undefined) entry.sharesCount = item.sharesCount;
     }
 
     participants.push(entry);

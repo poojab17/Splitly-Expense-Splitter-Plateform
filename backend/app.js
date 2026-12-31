@@ -8,6 +8,7 @@ import settlementRoutes from './routes/settlementRoutes.js';
 import analyticsRoutes from './routes/analyticsRoutes.js';
 import aiRoutes from './routes/aiRoutes.js';
 import budgetRoutes from './routes/budgetRoutes.js';
+import razorpayRoutes from './routes/razorpayRoutes.js';
 import { notFound, errorHandler } from './middleware/errorMiddleware.js';
 
 const app = express();
@@ -54,6 +55,7 @@ app.use('/api/settlements', settlementRoutes);
 app.use('/api/analytics', analyticsRoutes);
 app.use('/api/ai', aiRoutes);
 app.use('/api/budgets', budgetRoutes);
+app.use('/api/payments/razorpay', razorpayRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

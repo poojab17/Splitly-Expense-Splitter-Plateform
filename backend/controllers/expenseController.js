@@ -289,6 +289,7 @@ export const updateExpense = async (req, res) => {
       user: p.user.toString(),
       share: p.share,
       ...(typeof p.percentageBps === 'number' ? { percentageBps: p.percentageBps } : {}),
+      ...(typeof p.sharesCount === 'number' ? { sharesCount: p.sharesCount } : {}),
     }));
 
   assertGroupMembershipForExpense(group, nextPaidBy, nextParticipantsInput);

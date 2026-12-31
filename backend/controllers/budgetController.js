@@ -2,13 +2,49 @@ import Budget, { BUDGET_CATEGORIES } from '../models/Budget.js';
 import AppError from '../utils/AppError.js';
 import { sendResponse } from '../utils/response.js';
 import { isValidObjectId } from '../validators/groupValidators.js';
+import {
+  calculateBudgetUsage,
+  fetchUserMonthlyShares,
+  getKolkataMonthRange,
+} from '../services/budgetSummaryService.js';
 
-const parsePositivePaise = (raw) => {
+export const parsePositivePaise = (raw) => {
+  if (typeof raw === 'boolean' || raw === null || raw === undefined || raw === '') {
+    return null;
+  }
+  if (typeof raw === 'string' && !/^\d+$/.test(raw.trim())) {
+    return null;
+  }
+  if (typeof raw !== 'number' && typeof raw !== 'string') {
+    return null;
+  }
   const num = Number(raw);
   if (!Number.isFinite(num) || !Number.isInteger(num) || num <= 0) {
     return null;
   }
   return num;
+};
+
+export const getBudgetSummary = async (req, res) => {
+  const referenceDate = new Date();
+  const range = getKolkataMonthRange(referenceDate);
+
+  const [budgets, userShareExpenses] = await Promise.all([
+    Budget.find({ userId: req.userId }).lean(),
+    fetchUserMonthlyShares(req.userId, range.start, range.end),
+  ]);
+
+  const summary = calculateBudgetUsage({
+    budgets,
+    userShareExpenses,
+    referenceDate,
+  });
+
+  return sendResponse(res, 200, {
+    success: true,
+    message: 'Monthly budget summary fetched successfully.',
+    data: summary,
+  });
 };
 
 export const getBudgets = async (req, res) => {

@@ -19,6 +19,8 @@ export const fetchSpendingInsights = (period = 'month') =>
 
 export const fetchBudgets = () => apiRequest('/budgets');
 
+export const fetchBudgetSummary = () => apiRequest('/budgets/summary');
+
 export const saveBudget = ({ category = 'overall', monthlyLimit }) =>
   apiRequest('/budgets', {
     method: 'POST',

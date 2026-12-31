@@ -61,7 +61,9 @@ function ExpenseCard({
                 const pctSuffix =
                   expense.splitType === 'percentage' && typeof p.percentage === 'number'
                     ? ` (${p.percentage}%)`
-                    : '';
+                    : expense.splitType === 'shares' && typeof p.sharesCount === 'number'
+                      ? ` (${p.sharesCount}×)`
+                      : '';
                 return (
                   <span key={userObj?.id || index} className="share-chip">
                     {label}: {formatPaise(p.share)}

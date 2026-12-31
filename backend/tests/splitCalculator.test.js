@@ -5,10 +5,13 @@ import {
   calculateEqualShares,
   calculateExactShares,
   calculatePercentageShares,
+  calculateRatioShares,
   computeSplits,
   normalizeSplitType,
   parsePercentageToBps,
 } from '../utils/splitCalculator.js';
+import { calculateGroupBalances } from '../utils/settlementCalculator.js';
+import { calculateBudgetUsage } from '../services/budgetSummaryService.js';
 
 const sumShares = (shares) => shares.reduce((acc, item) => acc + item.share, 0);
 
@@ -205,6 +208,124 @@ describe('Splitly Expense Splitting Engine (integer paise)', () => {
           ]),
         /20000 paise over/
       );
+    });
+  });
+
+  describe('Shares (ratio) splitting', () => {
+    it('splits ₹1,000 (100000 paise) by 2:1:1 shares', () => {
+      const shares = computeSplits({
+        splitType: 'shares',
+        amountPaise: 100000,
+        participants: [
+          { user: 'u1', sharesCount: 2 },
+          { user: 'u2', sharesCount: 1 },
+          { user: 'u3', sharesCount: 1 },
+        ],
+      });
+
+      assert.deepEqual(shares, [
+        { user: 'u1', share: 50000, sharesCount: 2 },
+        { user: 'u2', share: 25000, sharesCount: 1 },
+        { user: 'u3', share: 25000, sharesCount: 1 },
+      ]);
+      assert.equal(sumShares(shares), 100000);
+    });
+
+    it('distributes leftover paise deterministically on 1:1:1 and 3:2:1 ratios', () => {
+      const evenRatio = calculateRatioShares(10000, [
+        { user: 'u1', sharesCount: 1 },
+        { user: 'u2', sharesCount: 1 },
+        { user: 'u3', sharesCount: 1 },
+      ]);
+      assert.deepEqual(evenRatio, [
+        { user: 'u1', share: 3334, sharesCount: 1 },
+        { user: 'u2', share: 3333, sharesCount: 1 },
+        { user: 'u3', share: 3333, sharesCount: 1 },
+      ]);
+      assert.equal(sumShares(evenRatio), 10000);
+
+      const unevenRatio = calculateRatioShares(10001, [
+        { user: 'u1', sharesCount: 3 },
+        { user: 'u2', sharesCount: 2 },
+        { user: 'u3', sharesCount: 1 },
+      ]);
+      assert.equal(sumShares(unevenRatio), 10001);
+      assert.deepEqual(
+        unevenRatio,
+        calculateRatioShares(10001, [
+          { user: 'u1', sharesCount: 3 },
+          { user: 'u2', sharesCount: 2 },
+          { user: 'u3', sharesCount: 1 },
+        ])
+      );
+    });
+
+    it('rejects zero, negative, non-integer, or missing share counts', () => {
+      assert.throws(
+        () => calculateRatioShares(10000, [{ user: 'u1', sharesCount: 0 }]),
+        /positive integer/
+      );
+      assert.throws(
+        () => calculateRatioShares(10000, [{ user: 'u1', sharesCount: -2 }]),
+        /positive integer/
+      );
+      assert.throws(
+        () => calculateRatioShares(10000, [{ user: 'u1', sharesCount: 1.5 }]),
+        /positive integer/
+      );
+      assert.throws(
+        () => calculateRatioShares(10000, [{ user: 'u1', sharesCount: 'abc' }]),
+        /whole numbers/
+      );
+      assert.throws(
+        () => calculateRatioShares(10000, [{ user: 'u1' }]),
+        /positive share count/
+      );
+    });
+
+    it('integrates saved shares and legacy expenses into balances and monthly budget', () => {
+      const shares = computeSplits({
+        splitType: 'shares',
+        amountPaise: 10000,
+        participants: [
+          { user: 'u1', sharesCount: 3 },
+          { user: 'u2', sharesCount: 1 },
+        ],
+      });
+
+      const balances = calculateGroupBalances({
+        members: [{ _id: 'u1', name: 'A' }, { _id: 'u2', name: 'B' }],
+        expenses: [
+          { amount: 10000, paidBy: 'u1', participants: shares },
+          // Legacy custom expense without sharesCount or percentageBps
+          {
+            amount: 5000,
+            paidBy: 'u2',
+            participants: [
+              { user: 'u1', share: 2000 },
+              { user: 'u2', share: 3000 },
+            ],
+          },
+        ],
+        settlements: [],
+      });
+
+      const netSum = balances.reduce((s, b) => s + b.netBalance, 0);
+      assert.equal(netSum, 0);
+      const u1 = balances.find((b) => b.userId === 'u1');
+      assert.equal(u1.totalShare, 9500);
+      assert.equal(u1.totalPaid, 10000);
+      assert.equal(u1.netBalance, 500);
+
+      const budget = calculateBudgetUsage({
+        budgets: [{ id: 'b1', category: 'overall', monthlyLimit: 20000 }],
+        userShareExpenses: [
+          { date: '2026-12-10T00:00:00Z', category: 'food', sharePaise: shares[0].share },
+        ],
+        referenceDate: new Date('2026-12-15T10:00:00Z'),
+      });
+      assert.equal(budget.overall.spent, 7500);
+      assert.equal(budget.overall.remaining, 12500);
     });
   });
 

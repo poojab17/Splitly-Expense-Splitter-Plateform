@@ -1,6 +1,6 @@
 import AppError from './AppError.js';
 
-export const SPLIT_TYPES = ['equal', 'unequal', 'percentage', 'custom'];
+export const SPLIT_TYPES = ['equal', 'unequal', 'percentage', 'shares', 'custom'];
 export const TOTAL_PERCENTAGE_BPS = 10000; // 100.00% in integer basis points (1% = 100 bps)
 
 const SPLIT_TYPE_ALIASES = {
@@ -255,6 +255,79 @@ export const calculatePercentageShares = (amountPaise, participants) => {
 };
 
 /**
+ * 4. Shares (ratio / weight) split (Largest Remainder Method using pure BigInt integer math):
+ * Each participant specifies a positive integer share weight (e.g., 2, 1, 1).
+ * Remainder paise are distributed deterministically to the largest fractional remainders,
+ * breaking ties by original participant order (index ASC).
+ */
+export const calculateRatioShares = (amountPaise, participants) => {
+  assertValidAmountPaise(amountPaise);
+  assertParticipantsArray(participants);
+  assertUniqueParticipants(participants);
+
+  let totalWeight = 0n;
+  const parsed = participants.map((participant, index) => {
+    const raw = participant.sharesCount;
+    if (raw === undefined || raw === null || raw === '' || typeof raw === 'boolean') {
+      throw new AppError('Each participant must have a positive share count.', 400);
+    }
+    if (typeof raw === 'string' && !/^\d+$/.test(raw.trim())) {
+      throw new AppError('Share counts must be positive whole numbers.', 400);
+    }
+    const weight = Number(raw);
+    if (!Number.isSafeInteger(weight) || weight <= 0) {
+      throw new AppError('Each participant share count must be a positive integer.', 400);
+    }
+    totalWeight += BigInt(weight);
+    return {
+      user: participant.user.toString(),
+      weight,
+      weightBig: BigInt(weight),
+      index,
+    };
+  });
+
+  if (totalWeight <= 0n) {
+    throw new AppError('Total shares must be greater than zero.', 400);
+  }
+
+  const totalPaiseBig = BigInt(amountPaise);
+  let distributed = 0;
+  const allocations = parsed.map((entry) => {
+    const numerator = totalPaiseBig * entry.weightBig;
+    const floorShare = Number(numerator / totalWeight);
+    const remainder = numerator % totalWeight;
+    distributed += floorShare;
+    return {
+      user: entry.user,
+      sharesCount: entry.weight,
+      share: floorShare,
+      remainder,
+      index: entry.index,
+    };
+  });
+
+  const leftover = amountPaise - distributed;
+  if (leftover > 0) {
+    const sortedByRemainder = [...allocations].sort((a, b) => {
+      if (b.remainder > a.remainder) return 1;
+      if (b.remainder < a.remainder) return -1;
+      return a.index - b.index;
+    });
+
+    for (let i = 0; i < leftover; i += 1) {
+      sortedByRemainder[i].share += 1;
+    }
+  }
+
+  return allocations.map(({ user, share, sharesCount }) => ({
+    user,
+    share,
+    sharesCount,
+  }));
+};
+
+/**
  * Verifies post-condition invariant that computed shares always sum to total amount
  * and no share is negative or non-integer.
  */
@@ -298,6 +371,9 @@ export const computeSplits = ({ splitType, amountPaise, participants }) => {
       break;
     case 'percentage':
       computed = calculatePercentageShares(amountPaise, participants);
+      break;
+    case 'shares':
+      computed = calculateRatioShares(amountPaise, participants);
       break;
     default:
       throw new AppError(

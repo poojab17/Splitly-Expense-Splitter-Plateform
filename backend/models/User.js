@@ -60,6 +60,12 @@ const userSchema = new mongoose.Schema(
       default: null,
       trim: true,
     },
+    upiId: {
+      type: String,
+      default: null,
+      trim: true,
+      maxlength: [100, 'UPI ID must be at most 100 characters long.'],
+    },
     resetPasswordTokenHash: {
       type: String,
       default: null,
@@ -101,6 +107,7 @@ userSchema.methods.toSafeObject = function toSafeObject() {
     name: this.name,
     email: this.email,
     avatar: this.avatar ?? null,
+    upiId: this.upiId ?? null,
     authProvider: this.authProvider || 'local',
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,

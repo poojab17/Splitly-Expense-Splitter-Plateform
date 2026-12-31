@@ -56,6 +56,22 @@ export const getCurrentUser = async (token) => {
   }
 };
 
+export const updateProfile = async ({ name, upiId }) => {
+  try {
+    return await apiRequest('/auth/me', {
+      method: 'PUT',
+      body: {
+        name: typeof name === 'string' ? name.trim() : name,
+        upiId: typeof upiId === 'string' ? upiId.trim() : upiId,
+      },
+    });
+  } catch (error) {
+    throw new Error(
+      getReadableAuthError(error, 'Unable to update your profile right now. Please try again.')
+    );
+  }
+};
+
 export const requestPasswordReset = async ({ email }) => {
   try {
     return await apiRequest('/auth/forgot-password', {

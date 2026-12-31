@@ -25,6 +25,45 @@ const parsePctToBps = (value) => {
   return bps;
 };
 
+const parsePositiveIntShare = (value) => {
+  if (value === undefined || value === null || String(value).trim() === '') return null;
+  const raw = String(value).trim();
+  if (!/^\d+$/.test(raw)) return null;
+  const n = Number(raw);
+  if (!Number.isSafeInteger(n) || n <= 0) return null;
+  return n;
+};
+
+const computeLargestRemainderPaise = (amountPaise, items) => {
+  const totalWeight = items.reduce((sum, item) => sum + item.weight, 0);
+  if (!amountPaise || totalWeight <= 0) return {};
+  let distributed = 0;
+  const rows = items.map((item, index) => {
+    const num = BigInt(amountPaise) * BigInt(item.weight);
+    const den = BigInt(totalWeight);
+    const floorVal = Number(num / den);
+    const rem = num % den;
+    distributed += floorVal;
+    return { uid: item.uid, share: floorVal, rem, index };
+  });
+  const leftover = amountPaise - distributed;
+  if (leftover > 0) {
+    const sorted = [...rows].sort((a, b) => {
+      if (b.rem > a.rem) return 1;
+      if (b.rem < a.rem) return -1;
+      return a.index - b.index;
+    });
+    for (let i = 0; i < leftover; i += 1) {
+      sorted[i].share += 1;
+    }
+  }
+  const map = {};
+  rows.forEach((r) => {
+    map[r.uid] = r.share;
+  });
+  return map;
+};
+
 function AddExpenseModal({
   isOpen,
   onClose,
@@ -45,6 +84,7 @@ function AddExpenseModal({
   const [splitType, setSplitType] = useState('equal');
   const [shareInputs, setShareInputs] = useState({});
   const [percentageInputs, setPercentageInputs] = useState({});
+  const [ratioInputs, setRatioInputs] = useState({});
   const [date, setDate] = useState(toDateInputValue());
   const [notes, setNotes] = useState('');
 
@@ -81,6 +121,7 @@ function AddExpenseModal({
 
       const nextShareInputs = {};
       const nextPercentageInputs = {};
+      const nextRatioInputs = {};
       initialParticipants.forEach((p) => {
         const uid = typeof p.user === 'object' ? p.user?.id : p.user;
         if (!uid) return;
@@ -89,6 +130,9 @@ function AddExpenseModal({
           nextPercentageInputs[uid] = (p.percentageBps / 100)
             .toFixed(2)
             .replace(/\.00$/, '');
+        }
+        if (typeof p.sharesCount === 'number') {
+          nextRatioInputs[uid] = String(p.sharesCount);
         }
       });
 
@@ -101,6 +145,7 @@ function AddExpenseModal({
       setSplitType(initialExpense.splitType || 'equal');
       setShareInputs(nextShareInputs);
       setPercentageInputs(nextPercentageInputs);
+      setRatioInputs(nextRatioInputs);
       setDate(toDateInputValue(initialExpense.date));
       setNotes(initialExpense.notes || '');
     } else {
@@ -118,6 +163,7 @@ function AddExpenseModal({
       setSplitType('equal');
       setShareInputs({});
       setPercentageInputs({});
+      setRatioInputs({});
       setDate(toDateInputValue());
       setNotes('');
     }
@@ -148,6 +194,7 @@ function AddExpenseModal({
     setSelectedParticipants(nextMembers.map((m) => m.id));
     setShareInputs({});
     setPercentageInputs({});
+    setRatioInputs({});
     setErrors((prev) => ({
       ...prev,
       groupId: '',
@@ -177,6 +224,7 @@ function AddExpenseModal({
   const selectedMembers = members.filter((m) => selectedParticipants.includes(m.id));
   const isAmountSplitMode = splitType === 'unequal' || splitType === 'custom';
   const isPercentageMode = splitType === 'percentage';
+  const isSharesMode = splitType === 'shares';
 
   const enteredSharesPaise = selectedParticipants.reduce((sum, uid) => {
     const raw = shareInputs[uid];
@@ -190,6 +238,39 @@ function AddExpenseModal({
     const bps = parsePctToBps(percentageInputs[uid]);
     return bps === null ? sum : sum + bps;
   }, 0);
+
+  const ratioItems = selectedParticipants
+    .map((uid) => ({ uid, weight: parsePositiveIntShare(ratioInputs[uid]) || 0 }))
+    .filter((item) => item.weight > 0);
+  const totalRatioWeight = ratioItems.reduce((sum, item) => sum + item.weight, 0);
+
+  const liveEqualPaiseMap = (() => {
+    if (!parsedPaise || selectedParticipants.length === 0) return {};
+    const count = selectedParticipants.length;
+    const base = Math.floor(parsedPaise / count);
+    const rem = parsedPaise % count;
+    const map = {};
+    selectedParticipants.forEach((uid, idx) => {
+      map[uid] = base + (idx < rem ? 1 : 0);
+    });
+    return map;
+  })();
+
+  const livePctPaiseMap = (() => {
+    if (!parsedPaise || enteredBps !== TOTAL_BPS) return {};
+    return computeLargestRemainderPaise(
+      parsedPaise,
+      selectedParticipants.map((uid) => ({
+        uid,
+        weight: parsePctToBps(percentageInputs[uid]) || 0,
+      }))
+    );
+  })();
+
+  const liveRatioPaiseMap = (() => {
+    if (!parsedPaise || totalRatioWeight <= 0) return {};
+    return computeLargestRemainderPaise(parsedPaise, ratioItems);
+  })();
 
   const perPersonPreviewPaise =
     parsedPaise && selectedParticipants.length > 0
@@ -280,6 +361,23 @@ function AddExpenseModal({
         }
         if (!nextErrors.splitDetails && totalBps !== TOTAL_BPS) {
           nextErrors.splitDetails = `Percentages must total 100% (currently ${(totalBps / 100).toFixed(2).replace(/\.00$/, '')}%).`;
+        }
+        participantsPayload = built;
+      } else if (isSharesMode) {
+        const built = [];
+        let weightSum = 0;
+        for (const uid of selectedParticipants) {
+          const weight = parsePositiveIntShare(ratioInputs[uid]);
+          if (weight === null) {
+            nextErrors.splitDetails =
+              'Enter a positive whole number of shares for every selected participant.';
+            break;
+          }
+          weightSum += weight;
+          built.push({ user: uid, sharesCount: weight });
+        }
+        if (!nextErrors.splitDetails && weightSum <= 0) {
+          nextErrors.splitDetails = 'Total shares must be greater than zero.';
         }
         participantsPayload = built;
       }
@@ -557,10 +655,20 @@ function AddExpenseModal({
           {/* Equal Split Preview */}
           {splitType === 'equal' && perPersonPreviewPaise !== null && (
             <div className="split-preview">
-              Equal split preview: <strong>{formatPaise(perPersonPreviewPaise)}</strong> per person
-              across {selectedParticipants.length}{' '}
-              {selectedParticipants.length === 1 ? 'participant' : 'participants'} (total{' '}
-              <strong>{formatPaise(parsedPaise)}</strong>)
+              <div>
+                Equal split preview: <strong>{formatPaise(perPersonPreviewPaise)}</strong> base per
+                person across {selectedParticipants.length}{' '}
+                {selectedParticipants.length === 1 ? 'participant' : 'participants'} (total{' '}
+                <strong>{formatPaise(parsedPaise)}</strong>)
+              </div>
+              <div className="expense-card__shares" style={{ marginTop: '0.45rem' }}>
+                {selectedMembers.map((member) => (
+                  <span key={member.id} className="share-chip">
+                    {member.id === user?.id ? 'You' : member.name}:{' '}
+                    {formatPaise(liveEqualPaiseMap[member.id] ?? 0)}
+                  </span>
+                ))}
+              </div>
             </div>
           )}
 
@@ -649,6 +757,11 @@ function AddExpenseModal({
                         aria-label={`Percentage for ${member.name}`}
                       />
                       <span className="split-input-row__unit">%</span>
+                      {livePctPaiseMap[member.id] !== undefined && (
+                        <span className="share-chip" style={{ marginLeft: '0.4rem' }}>
+                          {formatPaise(livePctPaiseMap[member.id])}
+                        </span>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -665,6 +778,59 @@ function AddExpenseModal({
                   : bpsDiff > 0
                     ? `${(bpsDiff / 100).toFixed(2).replace(/\.00$/, '')}% remaining`
                     : `${(Math.abs(bpsDiff) / 100).toFixed(2).replace(/\.00$/, '')}% over`}
+              </div>
+            </div>
+          )}
+
+          {/* Shares (Ratio) Inputs */}
+          {isSharesMode && selectedMembers.length > 0 && (
+            <div className="field">
+              <span className="field__label">Shares (ratio weights)</span>
+              <div className="split-inputs-list">
+                {selectedMembers.map((member) => (
+                  <div key={member.id} className="split-input-row">
+                    <span className="split-input-row__name">
+                      {member.name}
+                      {member.id === user?.id ? ' (You)' : ''}
+                    </span>
+                    <div className="split-input-row__control">
+                      <input
+                        type="number"
+                        step="1"
+                        min="1"
+                        className="split-number-input"
+                        placeholder="1"
+                        value={ratioInputs[member.id] ?? ''}
+                        onChange={(event) => {
+                          const value = event.target.value;
+                          setRatioInputs((prev) => ({ ...prev, [member.id]: value }));
+                          if (errors.splitDetails) {
+                            setErrors((prev) => ({ ...prev, splitDetails: '' }));
+                          }
+                        }}
+                        disabled={isSubmitting}
+                        aria-label={`Shares for ${member.name}`}
+                      />
+                      <span className="split-input-row__unit">×</span>
+                      {liveRatioPaiseMap[member.id] !== undefined && (
+                        <span className="share-chip" style={{ marginLeft: '0.4rem' }}>
+                          {formatPaise(liveRatioPaiseMap[member.id])}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div
+                className={`split-preview ${
+                  totalRatioWeight > 0 &&
+                  selectedParticipants.every((uid) => parsePositiveIntShare(ratioInputs[uid]) !== null)
+                    ? 'split-preview--ok'
+                    : 'split-preview--warn'
+                }`}
+              >
+                Total shares: <strong>{totalRatioWeight}</strong>
+                {parsedPaise ? ` · Total ${formatPaise(parsedPaise)}` : ''}
               </div>
             </div>
           )}

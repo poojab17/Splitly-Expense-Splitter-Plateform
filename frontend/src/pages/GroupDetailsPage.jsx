@@ -333,7 +333,9 @@ function GroupDetailsPage() {
             isLoading={isLoadingBalances}
             currentUserId={user?.id}
             isGroupOwner={isOwner}
+            groupId={id}
             onSettle={handleRecordSettlement}
+            onBalancesUpdate={(next) => setBalanceData(next)}
           />
 
           <div className="dash-split">

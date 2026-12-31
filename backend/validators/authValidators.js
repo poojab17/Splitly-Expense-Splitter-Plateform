@@ -120,3 +120,46 @@ export const validateResetPasswordInput = (body = {}) => {
     sanitized: { token, password },
   };
 };
+
+export const validateUpdateProfileInput = (body = {}) => {
+  const errors = [];
+  const sanitized = {};
+
+  if (body.name !== undefined) {
+    const name = normalizeString(body.name);
+    if (!name) {
+      errors.push('Name cannot be empty.');
+    } else if (name.length < 2) {
+      errors.push('Name must be at least 2 characters long.');
+    } else if (name.length > 80) {
+      errors.push('Name must be at most 80 characters long.');
+    } else {
+      sanitized.name = name;
+    }
+  }
+
+  if (body.upiId !== undefined) {
+    if (body.upiId === null) {
+      sanitized.upiId = null;
+    } else if (typeof body.upiId !== 'string') {
+      errors.push('UPI ID must be a string.');
+    } else {
+      const upiId = body.upiId.trim();
+      if (upiId.length > 100) {
+        errors.push('UPI ID must be at most 100 characters long.');
+      } else {
+        sanitized.upiId = upiId || null;
+      }
+    }
+  }
+
+  if (Object.keys(sanitized).length === 0 && errors.length === 0) {
+    errors.push('Provide at least one profile field to update.');
+  }
+
+  return {
+    isValid: errors.length === 0,
+    errors,
+    sanitized,
+  };
+};

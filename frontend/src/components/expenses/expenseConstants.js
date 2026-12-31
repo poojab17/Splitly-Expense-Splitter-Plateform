@@ -12,9 +12,9 @@ export const EXPENSE_CATEGORIES = [
 
 export const SPLIT_METHODS = [
   { id: 'equal', label: 'Equal', description: 'Even split', available: true },
-  { id: 'unequal', label: 'Unequal', description: 'Exact ₹ amounts', available: true },
-  { id: 'percentage', label: 'Percentage', description: 'Must sum to 100%', available: true },
-  { id: 'custom', label: 'Custom', description: 'Custom shares', available: true },
+  { id: 'unequal', label: 'Exact amounts', description: 'Exact ₹ amounts', available: true },
+  { id: 'percentage', label: 'Percentages', description: 'Must sum to 100%', available: true },
+  { id: 'shares', label: 'Shares', description: 'Ratio weights (e.g. 2:1)', available: true },
 ];
 
 export const getSplitLabel = (splitType) => {
@@ -25,6 +25,8 @@ export const getSplitLabel = (splitType) => {
       return 'Split by exact amounts';
     case 'percentage':
       return 'Split by percentage';
+    case 'shares':
+      return 'Split by shares';
     case 'custom':
       return 'Custom split';
     default:

@@ -10,6 +10,7 @@ import { useAuth } from '../hooks/useAuth.js';
 import { createGroup, fetchGroups } from '../services/groupService.js';
 import { createExpense, fetchExpenses } from '../services/expenseService.js';
 import { fetchGroupBalances, recordSettlement } from '../services/settlementService.js';
+import { fetchBudgetSummary } from '../services/analyticsService.js';
 import { parseExpenseWithAI } from '../services/aiService.js';
 import { formatDate, formatPaise, getFirstName } from '../utils/formatters.js';
 
@@ -31,6 +32,7 @@ function DashboardPage() {
   const [groups, setGroups] = useState([]);
   const [groupBalances, setGroupBalances] = useState({});
   const [expenses, setExpenses] = useState([]);
+  const [budgetSummary, setBudgetSummary] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -51,13 +53,15 @@ function DashboardPage() {
     setIsLoading(true);
     setError('');
     try {
-      const [groupsRes, expensesRes] = await Promise.all([
+      const [groupsRes, expensesRes, budgetRes] = await Promise.all([
         fetchGroups(),
         fetchExpenses().catch(() => ({ data: { expenses: [] } })),
+        fetchBudgetSummary().catch(() => ({ data: null })),
       ]);
       const loadedGroups = groupsRes?.data?.groups || [];
       setGroups(loadedGroups);
       setExpenses(expensesRes?.data?.expenses || []);
+      setBudgetSummary(budgetRes?.data || null);
 
       if (loadedGroups.length > 0) {
         const balanceEntries = await Promise.all(
@@ -387,6 +391,9 @@ function DashboardPage() {
 
   const draft = assistantResult?.draft || null;
 
+  const overallBudget = budgetSummary?.overall || null;
+  const budgetStatus = overallBudget?.status || null;
+
   return (
     <DashboardLayout>
       {error && <FormAlert type="error" message={error} />}
@@ -553,10 +560,64 @@ function DashboardPage() {
           </p>
         </article>
 
-        <article className="ov-stat">
-          <p className="ov-stat__label">Average expense</p>
-          <p className="ov-stat__value">{formatPaise(averageExpensePaise)}</p>
-          <p className="ov-stat__note">Largest {formatPaise(largestExpensePaise)}</p>
+        <article
+          className={`ov-stat ${
+            budgetStatus === 'over'
+              ? 'ov-stat--budget-over'
+              : budgetStatus === 'warning'
+                ? 'ov-stat--budget-warning'
+                : ''
+          }`}
+        >
+          <p className="ov-stat__label">Budget left this month</p>
+          {overallBudget ? (
+            <>
+              <p
+                className={`ov-stat__value ${
+                  budgetStatus === 'over'
+                    ? 'ov-stat__value--over'
+                    : budgetStatus === 'warning'
+                      ? 'ov-stat__value--warning'
+                      : ''
+                }`}
+              >
+                {overallBudget.remaining >= 0
+                  ? formatPaise(overallBudget.remaining)
+                  : `-${formatPaise(Math.abs(overallBudget.remaining))}`}
+              </p>
+              <div
+                className="ov-budget-track ov-budget-track--compact"
+                role="progressbar"
+                aria-label="Monthly budget used"
+                aria-valuenow={Math.round(overallBudget.percentageUsed)}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <div
+                  className={`ov-budget-fill ov-budget-fill--${budgetStatus}`}
+                  style={{
+                    width: `${Math.min(100, Math.max(0, overallBudget.percentageUsed))}%`,
+                  }}
+                />
+              </div>
+              <p className="ov-stat__note">
+                {budgetStatus === 'over'
+                  ? `Over budget (${overallBudget.percentageUsed.toFixed(0)}%)`
+                  : budgetStatus === 'warning'
+                    ? `Warning: ${overallBudget.percentageUsed.toFixed(0)}% used`
+                    : `${formatPaise(overallBudget.spent)} of ${formatPaise(overallBudget.monthlyLimit)}`}
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="ov-stat__value">Not set</p>
+              <p className="ov-stat__note">
+                <Link to="/profile" className="ov-card__link">
+                  Set budget
+                </Link>
+              </p>
+            </>
+          )}
         </article>
       </section>
 
@@ -644,7 +705,10 @@ function DashboardPage() {
                   ? `You owe ${tx.to?.name || 'Member'}`
                   : `${tx.from?.name || 'Member'} owes you`;
 
-                return (
+                const overallBudget = budgetSummary?.overall || null;
+  const budgetStatus = overallBudget?.status || null;
+
+  return (
                   <div key={key} className="ov-settle-item">
                     <div className="ov-settle-item__top">
                       <div>
@@ -700,7 +764,10 @@ function DashboardPage() {
           <div className="ov-groups-grid">
             {groups.map((group) => {
               const status = getGroupStatus(group);
-              return (
+              const overallBudget = budgetSummary?.overall || null;
+  const budgetStatus = overallBudget?.status || null;
+
+  return (
                 <Link key={group.id} to={`/groups/${group.id}`} className="ov-group-card">
                   <div style={{ minWidth: 0 }}>
                     <p className="ov-group-card__name">{group.name}</p>
@@ -756,7 +823,10 @@ function DashboardPage() {
                     payerObj?.id === user?.id ? 'You' : payerObj?.name || 'Member';
                   const myShare = getMySharePaise(exp);
 
-                  return (
+                  const overallBudget = budgetSummary?.overall || null;
+  const budgetStatus = overallBudget?.status || null;
+
+  return (
                     <tr key={exp.id}>
                       <td>
                         <Link

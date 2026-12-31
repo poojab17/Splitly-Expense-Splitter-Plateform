@@ -63,6 +63,25 @@ const settlementSchema = new mongoose.Schema(
       maxlength: [120, 'Idempotency key is too long.'],
       default: undefined,
     },
+    paymentMethod: {
+      type: String,
+      enum: ['manual', 'upi', 'razorpay_test'],
+      default: 'manual',
+    },
+    isTestPayment: {
+      type: Boolean,
+      default: false,
+    },
+    razorpayOrderId: {
+      type: String,
+      trim: true,
+      default: undefined,
+    },
+    razorpayPaymentId: {
+      type: String,
+      trim: true,
+      default: undefined,
+    },
   },
   {
     timestamps: true,
@@ -89,6 +108,13 @@ settlementSchema.index(
     partialFilterExpression: { idempotencyKey: { $type: 'string' } },
   }
 );
+settlementSchema.index(
+  { razorpayPaymentId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { razorpayPaymentId: { $type: 'string' } },
+  }
+);
 
 settlementSchema.methods.toSafeObject = function toSafeObject() {
   return {
@@ -100,6 +126,10 @@ settlementSchema.methods.toSafeObject = function toSafeObject() {
     notes: this.notes ?? '',
     settledAt: this.settledAt,
     recordedBy: formatUserRef(this.recordedBy),
+    paymentMethod: this.paymentMethod || 'manual',
+    isTestPayment: Boolean(this.isTestPayment),
+    razorpayOrderId: this.razorpayOrderId || null,
+    razorpayPaymentId: this.razorpayPaymentId || null,
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,
   };

@@ -8,6 +8,7 @@ import {
   validateLoginInput,
   validateRegisterInput,
   validateResetPasswordInput,
+  validateUpdateProfileInput,
 } from '../validators/authValidators.js';
 
 export const register = async (req, res) => {
@@ -84,6 +85,30 @@ export const getMe = async (req, res) =>
       user: req.user,
     },
   });
+
+export const updateMe = async (req, res) => {
+  const { isValid, errors, sanitized } = validateUpdateProfileInput(req.body);
+  if (!isValid) {
+    throw new AppError(errors.join(' '), 400);
+  }
+
+  const user = await User.findById(req.userId);
+  if (!user) {
+    throw new AppError('User not found.', 404);
+  }
+
+  if (sanitized.name !== undefined) user.name = sanitized.name;
+  if (sanitized.upiId !== undefined) user.upiId = sanitized.upiId;
+  await user.save();
+
+  return sendResponse(res, 200, {
+    success: true,
+    message: 'Profile updated successfully.',
+    data: {
+      user: user.toSafeObject(),
+    },
+  });
+};
 
 export const forgotPassword = async (req, res) => {
   const { isValid, errors } = validateForgotPasswordInput(req.body);

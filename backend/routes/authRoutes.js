@@ -5,6 +5,7 @@ import {
   login,
   register,
   resetPassword,
+  updateMe,
 } from '../controllers/authController.js';
 import {
   handleOAuthCallback,
@@ -19,6 +20,7 @@ const router = Router();
 router.post('/register', authRateLimiter, register);
 router.post('/login', authRateLimiter, login);
 router.get('/me', protect, getMe);
+router.put('/me', protect, updateMe);
 router.post('/forgot-password', authRateLimiter, forgotPassword);
 router.post('/reset-password', authRateLimiter, resetPassword);
 

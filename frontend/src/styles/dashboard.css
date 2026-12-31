@@ -1850,6 +1850,225 @@
   border-color: #f6e4b5;
 }
 
+.ov-stat--budget-warning {
+  background: #fff7e6 !important;
+  border-color: #f5c96b !important;
+}
+
+.ov-stat--budget-over {
+  background: #fff1f0 !important;
+  border-color: #f5a9a2 !important;
+}
+
+.ov-stat__value--warning {
+  color: #b45309;
+}
+
+.ov-stat__value--over {
+  color: #b91c1c;
+}
+
+.ov-budget-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: #eceae4;
+  overflow: hidden;
+}
+
+.ov-budget-track--compact {
+  margin-top: 6px;
+  height: 6px;
+}
+
+.ov-budget-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+.ov-budget-fill--ok {
+  background: #5cb85c;
+}
+
+.ov-budget-fill--warning {
+  background: #e6a23c;
+}
+
+.ov-budget-fill--over {
+  background: #e05248;
+}
+
+.ov-budget-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.ov-budget-badge--ok {
+  background: #e7f7dc;
+  color: #2f6f21;
+}
+
+.ov-budget-badge--warning {
+  background: #fff4cc;
+  color: #92400e;
+}
+
+.ov-budget-badge--over {
+  background: #ffe3e6;
+  color: #b91c1c;
+}
+
+/* Profile Page Budget & Form Extensions */
+.ov-profile-form {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ov-profile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ov-profile-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ov-budget-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ov-budget-input-wrap {
+  flex: 1 1 240px;
+  max-width: 340px;
+}
+
+.ov-budget-form__btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 1px;
+}
+
+.ov-budget-usage {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-btn);
+  background: #faf9f6;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ov-budget-usage__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ov-budget-usage__label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ui-text);
+}
+
+.ov-budget-usage__meta {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ui-text-secondary);
+}
+
+.ov-cat-limits {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--ui-border);
+}
+
+.ov-cat-limits__title {
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ui-text);
+}
+
+.ov-cat-limits__list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ov-cat-limit-row {
+  padding: 10px 12px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-btn);
+  background: var(--ui-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ov-cat-limit-row__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ov-cat-limit-row__name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ui-text);
+}
+
+.ov-cat-limit-row__controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ov-cat-limit-input {
+  width: 130px;
+  min-height: 32px;
+  padding: 5px 8px;
+}
+
+.ov-cat-limit-usage {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ov-cat-limit-usage__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--ui-text-secondary);
+}
+
+@media (max-width: 640px) {
+  .ov-profile-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .ov-stat__label {
   margin: 0;
   font-size: 12px;

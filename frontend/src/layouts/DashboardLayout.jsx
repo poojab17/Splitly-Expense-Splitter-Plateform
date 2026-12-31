@@ -1,5 +1,5 @@
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { BarChart3, Home, LogOut, ReceiptText, Users } from 'lucide-react';
+import { BarChart3, Home, LogOut, ReceiptText, User, Users } from 'lucide-react';
 import SplitlyLogo from '../components/SplitlyLogo.jsx';
 import { useAuth } from '../hooks/useAuth.js';
 
@@ -8,6 +8,7 @@ const NAV_ITEMS = [
   { to: '/groups', label: 'Groups', icon: Users },
   { to: '/expenses', label: 'Expenses', icon: ReceiptText },
   { to: '/analytics', label: 'Analytics', icon: BarChart3 },
+  { to: '/profile', label: 'Profile', icon: User },
 ];
 
 function DashboardLayout({ children }) {

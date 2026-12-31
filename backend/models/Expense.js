@@ -52,6 +52,9 @@ const formatParticipant = (participant) => {
     formatted.percentageBps = participant.percentageBps;
     formatted.percentage = participant.percentageBps / 100;
   }
+  if (typeof participant.sharesCount === 'number') {
+    formatted.sharesCount = participant.sharesCount;
+  }
   return formatted;
 };
 
@@ -80,6 +83,15 @@ const participantSchema = new mongoose.Schema(
       validate: {
         validator: (value) => value === undefined || value === null || Number.isInteger(value),
         message: 'Percentage basis points must be an integer.',
+      },
+    },
+    // Optional positive integer ratio weight stored for shares splits
+    sharesCount: {
+      type: Number,
+      min: [1, 'Share count must be at least 1.'],
+      validate: {
+        validator: (value) => value === undefined || value === null || Number.isInteger(value),
+        message: 'Share count must be an integer.',
       },
     },
   },
